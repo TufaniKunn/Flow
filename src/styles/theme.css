@@ -1,0 +1,963 @@
+/* Flow design system. Every color the app uses comes from here.
+ *
+ * Light is Flow's original ink-and-electric-blue palette. Dark is a matte
+ * obsidian palette: quiet tonal elevation, neutral hairlines, inverted white
+ * active pills and a single soft blue wash in the canvas.
+ *
+ * Greys (ink-2, ink-3, line-strong, line, wash) and the interaction tokens
+ * (rail, pill, option, inset, chip, field, menu) carry hierarchy. logo-primary
+ * and background-ui carry brand and primary actions. plum is the ink for keys
+ * and picked items. moss / warning / error (+ -wash) are status.
+ *
+ * Tokens using color-mix() need a precomputed copy in the @supports block at
+ * the end; `bun run check:color-fallbacks` verifies it.
+ */
+
+:root {
+  /* Palette source of truth. Each themed color is defined once as a
+     light/dark pair; the active tokens below and the `data-theme` overrides
+     reference these, so a hex value lives in exactly one place. */
+  --light-color-text: #0b1220;
+  --light-color-background: #f6f8fb;
+  --light-color-logo-primary: #2563eb;
+  --light-color-logo-stroke: #0f172a;
+
+  --dark-color-text: #f8fafc;
+  --dark-color-background: #080c14;
+  --dark-color-logo-primary: #60a5fa;
+  --dark-color-logo-stroke: #e2e8f0;
+
+  /* The accent picker writes these two inline on <html>. Each theme reads its
+     own pair so light tokens stay light and dark tokens stay dark when the
+     explicit `data-theme` override differs from the OS setting. */
+  --light-accent: var(--flow-accent-light, var(--light-color-logo-primary));
+  --dark-accent: var(--flow-accent-dark, var(--dark-color-logo-primary));
+  --light-color-wordmark: var(--light-accent);
+  --dark-color-wordmark: var(--dark-accent);
+
+  /* Status colors. Each has a -wash tint below. */
+  --light-color-warning: #d97706;
+  --light-color-error: #dc2626;
+  --dark-color-warning: #fbbf24;
+  --dark-color-error: #f87171;
+
+  /* Success. Blue means focus/recording, so success gets its own hue. */
+  --light-color-moss: #059669;
+  --dark-color-moss: #34d399;
+
+  /* Plum: the ink for keycaps and picked items. */
+  --light-color-plum: var(--light-color-logo-stroke);
+  --dark-color-plum: var(--dark-color-text);
+
+  /* Demo's drawn app window. */
+  --light-color-demo-window: var(--light-color-background);
+  --dark-color-demo-window: color-mix(
+    in srgb,
+    #fff 4%,
+    var(--dark-color-background)
+  );
+
+  /* Demo's laptop: lid, base gradient and wallpaper. */
+  --light-color-demo-lid: #1e293b;
+  --dark-color-demo-lid: #070b12;
+  --light-color-demo-alu-hi: #e2e8f0;
+  --dark-color-demo-alu-hi: #475569;
+  --light-color-demo-alu-lo: #cbd5e1;
+  --dark-color-demo-alu-lo: #334155;
+  --light-demo-wallpaper:
+    radial-gradient(
+      110% 80% at 90% 105%,
+      color-mix(in srgb, var(--light-color-logo-primary) 35%, #f6f8fb) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      90% 80% at 5% -5%,
+      color-mix(in srgb, #7dd3fc 45%, #f6f8fb) 0%,
+      transparent 62%
+    ),
+    color-mix(in srgb, #e0f2fe 55%, #f6f8fb);
+  --dark-demo-wallpaper:
+    radial-gradient(
+      110% 80% at 90% 105%,
+      color-mix(in srgb, var(--dark-color-logo-primary) 24%, #080c14) 0%,
+      transparent 60%
+    ),
+    radial-gradient(
+      90% 80% at 5% -5%,
+      color-mix(in srgb, #6366f1 34%, #080c14) 0%,
+      transparent 62%
+    ),
+    #080c14;
+
+  /* Wordmark strokes and mascot outline. */
+  --light-color-wordmark-stroke: var(--light-color-logo-stroke);
+  --dark-color-wordmark-stroke: var(--dark-color-text);
+  --light-color-mascot-line: var(--light-color-logo-stroke);
+  --dark-color-mascot-line: var(--dark-color-background);
+
+  /* Precision Bento surfaces. Kept free of color-mix() on purpose: these are
+     literal values per theme so they need no @supports copies. */
+  --light-bento-canvas:
+    radial-gradient(1100px 620px at 12% -12%, #dceaff 0%, transparent 62%),
+    radial-gradient(900px 520px at 108% 4%, #e6f1ff 0%, transparent 58%),
+    linear-gradient(180deg, #f3f7fe 0%, #edf3fb 100%);
+  --dark-bento-canvas: radial-gradient(
+    72% 60% at 8% -8%,
+    rgba(30, 64, 175, 0.14) 0%,
+    transparent 55%
+  );
+  --light-bento-card: #ffffff;
+  --dark-bento-card: #101521;
+  --light-bento-card-soft: #f5f8ff;
+  --dark-bento-card-soft: #151c2c;
+  --light-bento-border: rgba(15, 23, 42, 0.07);
+  --dark-bento-border: rgba(255, 255, 255, 0.055);
+  --light-bento-border-strong: rgba(15, 23, 42, 0.14);
+  --dark-bento-border-strong: rgba(255, 255, 255, 0.1);
+  --light-bento-shadow:
+    0 1px 2px rgba(15, 23, 42, 0.04), 0 18px 40px -26px rgba(37, 99, 235, 0.28);
+  --dark-bento-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.45), 0 20px 48px -30px rgba(0, 0, 0, 0.9);
+  --light-bento-shadow-soft: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --dark-bento-shadow-soft: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --light-bento-hero: linear-gradient(
+    135deg,
+    #0b1a3f 0%,
+    #17348c 52%,
+    #2563eb 100%
+  );
+  --dark-bento-hero: linear-gradient(
+    155deg,
+    #0e1f47 0%,
+    #16337a 60%,
+    #1d4ed8 100%
+  );
+  --light-bento-hero-border: rgba(255, 255, 255, 0.16);
+  --dark-bento-hero-border: rgba(255, 255, 255, 0.1);
+  --light-bento-rail: rgba(255, 255, 255, 0.72);
+  --dark-bento-rail: rgba(255, 255, 255, 0.015);
+  --light-bento-glass: rgba(255, 255, 255, 0.8);
+  --dark-bento-glass: rgba(8, 12, 20, 0.72);
+  --light-bento-input: #f3f6fc;
+  --dark-bento-input: #0d121c;
+
+  /* Demo's recording pill ring and shadow. */
+  --light-demo-pill-shadow:
+    0 0 0 1px color-mix(in srgb, var(--color-background-ui) 16%, transparent),
+    0 10px 26px -10px rgba(15, 23, 42, 0.28);
+  --dark-demo-pill-shadow:
+    0 0 0 1px
+      color-mix(in srgb, var(--dark-color-logo-primary) 20%, transparent),
+    0 10px 26px -10px rgba(0, 0, 0, 0.6);
+
+  /* Status tints for the box behind a status color. */
+  --light-color-moss-wash: color-mix(
+    in srgb,
+    var(--light-color-moss) 12%,
+    var(--light-color-background)
+  );
+  --dark-color-moss-wash: color-mix(
+    in srgb,
+    var(--dark-color-moss) 14%,
+    var(--dark-color-background)
+  );
+  --light-color-warning-wash: color-mix(
+    in srgb,
+    var(--light-color-warning) 12%,
+    var(--light-color-background)
+  );
+  --dark-color-warning-wash: color-mix(
+    in srgb,
+    var(--dark-color-warning) 14%,
+    var(--dark-color-background)
+  );
+  --light-color-error-wash: color-mix(
+    in srgb,
+    var(--light-color-error) 12%,
+    var(--light-color-background)
+  );
+  --dark-color-error-wash: color-mix(
+    in srgb,
+    var(--dark-color-error) 14%,
+    var(--dark-color-background)
+  );
+
+  /* Grey steps. Light keeps Flow's original slate derivations; dark uses a
+     quiet, matte hierarchy tuned for obsidian surfaces. */
+  --light-color-ink-2: color-mix(
+    in srgb,
+    var(--light-color-text) 62%,
+    transparent
+  );
+  --dark-color-ink-2: #8b98b0;
+  --light-color-ink-3: #64748b;
+  --dark-color-ink-3: #5b667a;
+  --light-color-line-strong: color-mix(in srgb, #64748b 64%, transparent);
+  --dark-color-line-strong: rgba(255, 255, 255, 0.12);
+  --light-color-line: color-mix(in srgb, #64748b 24%, transparent);
+  --dark-color-line: rgba(255, 255, 255, 0.07);
+  --light-color-wash: color-mix(in srgb, #64748b 10%, transparent);
+  --dark-color-wash: rgba(255, 255, 255, 0.05);
+
+  /* Edge of a picked card or option. */
+  --light-color-plum-pick: color-mix(
+    in srgb,
+    var(--light-color-plum) 60%,
+    transparent
+  );
+  --dark-color-plum-pick: color-mix(
+    in srgb,
+    var(--dark-color-plum) 60%,
+    transparent
+  );
+  /* The far end of a capture slot's breathing edge (KeySlot). */
+  --light-color-plum-faint: color-mix(
+    in srgb,
+    var(--light-color-plum) 22%,
+    transparent
+  );
+  --dark-color-plum-faint: color-mix(
+    in srgb,
+    var(--dark-color-plum) 22%,
+    transparent
+  );
+
+  /* Rail interaction (rail divider removed; tone and spacing separate). */
+  --light-color-rail-active: #0b1221;
+  --dark-color-rail-active: #f8fafc;
+  --light-color-rail-active-fg: #ffffff;
+  --dark-color-rail-active-fg: #080c14;
+  --light-color-rail-icon: #64748b;
+  --dark-color-rail-icon: #7b879b;
+  --light-color-rail-hover: rgba(100, 116, 139, 0.1);
+  --dark-color-rail-hover: rgba(255, 255, 255, 0.06);
+
+  /* Pills, tabs and primary action buttons. Light keeps Flow's accent-blue
+     active pill with white text; dark inverts to a solid light pill. */
+  --light-color-pill-active: var(--light-accent);
+  --dark-color-pill-active: #f8fafc;
+  --light-color-pill-active-fg: #ffffff;
+  --dark-color-pill-active-fg: #080c14;
+  --light-color-pill-idle: transparent;
+  --dark-color-pill-idle: rgba(255, 255, 255, 0.05);
+  --light-color-pill-soft: rgba(100, 116, 139, 0.07);
+  --dark-color-pill-soft: rgba(255, 255, 255, 0.05);
+  --light-color-pill-idle-fg: rgba(11, 18, 32, 0.62);
+  --dark-color-pill-idle-fg: #cbd5e1;
+  --light-color-pill-hover: rgba(100, 116, 139, 0.1);
+  --dark-color-pill-hover: rgba(255, 255, 255, 0.08);
+  --light-color-pill-hover-fg: #0b1220;
+  --dark-color-pill-hover-fg: #f8fafc;
+  --light-pill-shadow: 0 6px 16px -8px rgba(37, 99, 235, 0.7);
+  --dark-pill-shadow: none;
+
+  /* Selection surfaces: accent tint in light, tonal elevation in dark. */
+  --light-color-option-selected: color-mix(
+    in srgb,
+    var(--light-accent) 10%,
+    transparent
+  );
+  --dark-color-option-selected: #151c2c;
+  --light-color-option-line: color-mix(
+    in srgb,
+    var(--light-accent) 50%,
+    transparent
+  );
+  --dark-color-option-line: rgba(255, 255, 255, 0.1);
+  --light-color-option-line-strong: var(--light-accent);
+  --dark-color-option-line-strong: rgba(255, 255, 255, 0.1);
+  --light-option-shadow: 0 0 0 1px
+    color-mix(in srgb, var(--light-accent) 35%, transparent);
+  --dark-option-shadow: none;
+
+  /* Small icon tiles and elevated inset panels. */
+  --light-color-icon-tile: color-mix(
+    in srgb,
+    var(--light-accent) 12%,
+    transparent
+  );
+  --dark-color-icon-tile: rgba(255, 255, 255, 0.05);
+  --light-color-inset: color-mix(in srgb, var(--light-accent) 6%, transparent);
+  --dark-color-inset: #151c2c;
+  --light-color-inset-border: color-mix(
+    in srgb,
+    var(--light-accent) 20%,
+    transparent
+  );
+  --dark-color-inset-border: rgba(255, 255, 255, 0.055);
+
+  /* Active badge pill on cards. */
+  --light-color-chip-active: color-mix(
+    in srgb,
+    var(--light-accent) 20%,
+    transparent
+  );
+  --dark-color-chip-active: #f8fafc;
+  --light-color-chip-active-fg: var(--light-color-text);
+  --dark-color-chip-active-fg: #080c14;
+
+  /* Recording status pill on the Home page. */
+  --light-color-recording: color-mix(
+    in srgb,
+    var(--light-accent) 12%,
+    transparent
+  );
+  --dark-color-recording: rgba(255, 255, 255, 0.05);
+  --light-color-recording-border: color-mix(
+    in srgb,
+    var(--light-accent) 35%,
+    transparent
+  );
+  --dark-color-recording-border: rgba(255, 255, 255, 0.12);
+
+  /* Field, textarea and menu surfaces. */
+  --light-color-field-active: #ffffff;
+  --dark-color-field-active: #151c2c;
+  --light-color-textarea-active: color-mix(
+    in srgb,
+    var(--light-accent) 10%,
+    transparent
+  );
+  --dark-color-textarea-active: #151c2c;
+  --light-color-menu-bg: var(--light-color-background);
+  --dark-color-menu-bg: #101521;
+  --light-color-menu-hover: color-mix(
+    in srgb,
+    var(--light-accent) 10%,
+    transparent
+  );
+  --dark-color-menu-hover: rgba(255, 255, 255, 0.06);
+  --light-color-menu-selected: color-mix(
+    in srgb,
+    var(--light-accent) 15%,
+    transparent
+  );
+  --dark-color-menu-selected: rgba(255, 255, 255, 0.09);
+  --light-select-menu-shadow: 0 10px 30px rgba(15, 15, 15, 0.2);
+  --dark-select-menu-shadow: 0 18px 44px -18px rgba(0, 0, 0, 0.85);
+
+  /* Card hover edge. */
+  --light-color-card-hover-border: color-mix(
+    in srgb,
+    var(--light-accent) 35%,
+    transparent
+  );
+  --dark-color-card-hover-border: rgba(255, 255, 255, 0.14);
+
+  /* The brand mark glow belongs to the light look; dark stays matte. */
+  --light-logo-mark-shadow: 0 8px 20px -8px rgba(37, 99, 235, 0.65);
+  --dark-logo-mark-shadow: none;
+
+  /* Primary action foreground: light accents take white text, the pastel
+     dark accents take obsidian text. */
+  --light-color-primary-fg: #ffffff;
+  --dark-color-primary-fg: #080c14;
+
+  /* Decorative blobs inside the hero. Light keeps the original bloom; dark
+     neutralises it so the hero stays matte. */
+  --light-color-hero-blob-1: rgba(255, 255, 255, 0.1);
+  --dark-color-hero-blob-1: rgba(255, 255, 255, 0.06);
+  --light-color-hero-blob-2: rgba(96, 165, 250, 0.25);
+  --dark-color-hero-blob-2: rgba(255, 255, 255, 0.04);
+
+  /* Fields: resting wash, focused surface, focus edge and soft focus ring. */
+  --light-color-field: rgba(100, 116, 139, 0.1);
+  --dark-color-field: #0d121c;
+  --light-color-field-focus-border: var(--light-accent);
+  --dark-color-field-focus-border: rgba(255, 255, 255, 0.18);
+  --light-color-hover-border: var(--light-accent);
+  --dark-color-hover-border: rgba(255, 255, 255, 0.14);
+  --light-color-focus-ring: var(--light-accent);
+  --dark-color-focus-ring: rgba(255, 255, 255, 0.18);
+  --light-color-focus-ring-soft: color-mix(
+    in srgb,
+    var(--light-accent) 15%,
+    transparent
+  );
+  --dark-color-focus-ring-soft: rgba(255, 255, 255, 0.06);
+  --light-color-select-focus: color-mix(
+    in srgb,
+    var(--light-accent) 20%,
+    transparent
+  );
+  --dark-color-select-focus: #151c2c;
+
+  /* Quiet inactive chip and the tag pill inside an inset panel. */
+  --light-color-chip-idle-bg: rgba(100, 116, 139, 0.06);
+  --dark-color-chip-idle-bg: rgba(255, 255, 255, 0.05);
+  --light-color-tag-bg: rgba(255, 255, 255, 0.8);
+  --dark-color-tag-bg: rgba(255, 255, 255, 0.05);
+
+  /* Info chip: the “update available” action and soft accent callouts. */
+  --light-color-info-chip: color-mix(
+    in srgb,
+    var(--light-accent) 12%,
+    transparent
+  );
+  --dark-color-info-chip: rgba(255, 255, 255, 0.05);
+  --light-color-info-chip-hover: color-mix(
+    in srgb,
+    var(--light-accent) 18%,
+    transparent
+  );
+  --dark-color-info-chip-hover: rgba(255, 255, 255, 0.08);
+  --light-color-info-chip-fg: var(--light-accent);
+  --dark-color-info-chip-fg: #cbd5e1;
+
+  /* Soft primary button: accent tint in light, elevated neutral in dark. */
+  --light-color-soft-btn: color-mix(
+    in srgb,
+    var(--light-accent) 15%,
+    transparent
+  );
+  --dark-color-soft-btn: #151c2c;
+  --light-color-soft-btn-border: color-mix(
+    in srgb,
+    var(--light-accent) 20%,
+    transparent
+  );
+  --dark-color-soft-btn-border: rgba(255, 255, 255, 0.1);
+  --light-color-soft-btn-hover: color-mix(
+    in srgb,
+    var(--light-accent) 20%,
+    transparent
+  );
+  --dark-color-soft-btn-hover: rgba(255, 255, 255, 0.08);
+
+  /* Strong accent tint (chosen language, capturing shortcut, reset hover). */
+  --light-color-accent-soft-strong: color-mix(
+    in srgb,
+    var(--light-accent) 20%,
+    transparent
+  );
+  --dark-color-accent-soft-strong: rgba(255, 255, 255, 0.1);
+
+  /* Onboarding rows and panels: flat background in light, raised card in dark. */
+  --light-color-panel: var(--light-color-background);
+  --dark-color-panel: #101521;
+  /* Dashed drop target around dragged files. */
+  --light-color-drop-border: color-mix(
+    in srgb,
+    var(--light-accent) 70%,
+    transparent
+  );
+  --dark-color-drop-border: rgba(255, 255, 255, 0.16);
+
+  /* Physical keycaps: ink edge in light, quiet slate edge in dark. */
+  --light-color-keycap-edge: var(--light-color-plum);
+  --dark-color-keycap-edge: rgba(255, 255, 255, 0.22);
+  --light-color-keycap-bg: var(--light-color-background);
+  --dark-color-keycap-bg: #151c2c;
+
+  /* Tooltip: ink in light, quiet elevated slate in dark. */
+  --light-color-tooltip: var(--light-color-plum);
+  --dark-color-tooltip: #1e293b;
+  --light-color-tooltip-fg: var(--light-color-background);
+  --dark-color-tooltip-fg: #f8fafc;
+
+  /* Recording overlay card shadows. */
+  --light-overlay-card-shadow:
+    0 14px 36px -12px rgba(15, 23, 42, 0.28), 0 2px 6px rgba(15, 23, 42, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.08) inset;
+  --dark-overlay-card-shadow:
+    0 20px 48px -18px rgba(0, 0, 0, 0.85),
+    0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  --light-overlay-fallback-shadow: 0 12px 32px rgba(15, 23, 42, 0.2);
+  --dark-overlay-fallback-shadow: 0 16px 40px -16px rgba(0, 0, 0, 0.8);
+
+  /* Tokens that do not change between light and dark */
+  --color-background-ui: #2563eb;
+  --color-mid-gray: #64748b;
+
+  /* Active palette — defaults to light, follows the OS via the media query
+     below, or is forced by `data-theme` (see the overrides below). */
+  --color-text: var(--light-color-text);
+  --color-background: var(--light-color-background);
+  --color-logo-primary: var(
+    --flow-accent-light,
+    var(--light-color-logo-primary)
+  );
+  --color-warning: var(--light-color-warning);
+  --color-error: var(--light-color-error);
+  --color-moss: var(--light-color-moss);
+  --color-plum: var(--light-color-plum);
+  --demo-pill-shadow: var(--light-demo-pill-shadow);
+  --color-demo-window: var(--light-color-demo-window);
+  --color-demo-lid: var(--light-color-demo-lid);
+  --color-demo-alu-hi: var(--light-color-demo-alu-hi);
+  --color-demo-alu-lo: var(--light-color-demo-alu-lo);
+  --demo-wallpaper: var(--light-demo-wallpaper);
+  --color-wordmark: var(--light-color-wordmark);
+  --color-wordmark-stroke: var(--light-color-wordmark-stroke);
+  --color-mascot-line: var(--light-color-mascot-line);
+  --color-moss-wash: var(--light-color-moss-wash);
+  --color-warning-wash: var(--light-color-warning-wash);
+  --color-error-wash: var(--light-color-error-wash);
+  --bento-canvas: var(--light-bento-canvas);
+  --bento-card: var(--light-bento-card);
+  --bento-card-soft: var(--light-bento-card-soft);
+  --bento-border: var(--light-bento-border);
+  --bento-border-strong: var(--light-bento-border-strong);
+  --bento-shadow: var(--light-bento-shadow);
+  --bento-shadow-soft: var(--light-bento-shadow-soft);
+  --bento-hero: var(--light-bento-hero);
+  --bento-hero-border: var(--light-bento-hero-border);
+  --bento-rail: var(--light-bento-rail);
+  --bento-glass: var(--light-bento-glass);
+  --bento-input: var(--light-bento-input);
+  --color-ink-2: var(--light-color-ink-2);
+  --color-ink-3: var(--light-color-ink-3);
+  --color-line-strong: var(--light-color-line-strong);
+  --color-line: var(--light-color-line);
+  --color-wash: var(--light-color-wash);
+  --color-plum-pick: var(--light-color-plum-pick);
+  --color-plum-faint: var(--light-color-plum-faint);
+  --color-rail-active: var(--light-color-rail-active);
+  --color-rail-active-fg: var(--light-color-rail-active-fg);
+  --color-rail-icon: var(--light-color-rail-icon);
+  --color-rail-hover: var(--light-color-rail-hover);
+  --color-pill-active: var(--light-color-pill-active);
+  --color-pill-active-fg: var(--light-color-pill-active-fg);
+  --color-pill-idle: var(--light-color-pill-idle);
+  --color-pill-soft: var(--light-color-pill-soft);
+  --color-pill-idle-fg: var(--light-color-pill-idle-fg);
+  --color-pill-hover: var(--light-color-pill-hover);
+  --color-pill-hover-fg: var(--light-color-pill-hover-fg);
+  --pill-shadow: var(--light-pill-shadow);
+  --color-option-selected: var(--light-color-option-selected);
+  --color-option-line: var(--light-color-option-line);
+  --color-option-line-strong: var(--light-color-option-line-strong);
+  --option-shadow: var(--light-option-shadow);
+  --color-icon-tile: var(--light-color-icon-tile);
+  --color-inset: var(--light-color-inset);
+  --color-inset-border: var(--light-color-inset-border);
+  --color-chip-active: var(--light-color-chip-active);
+  --color-chip-active-fg: var(--light-color-chip-active-fg);
+  --color-recording: var(--light-color-recording);
+  --color-recording-border: var(--light-color-recording-border);
+  --color-field-active: var(--light-color-field-active);
+  --color-textarea-active: var(--light-color-textarea-active);
+  --color-menu-bg: var(--light-color-menu-bg);
+  --color-menu-hover: var(--light-color-menu-hover);
+  --color-menu-selected: var(--light-color-menu-selected);
+  --select-menu-shadow: var(--light-select-menu-shadow);
+  --color-card-hover-border: var(--light-color-card-hover-border);
+  --logo-mark-shadow: var(--light-logo-mark-shadow);
+  --color-primary-fg: var(--light-color-primary-fg);
+  --color-hero-blob-1: var(--light-color-hero-blob-1);
+  --color-hero-blob-2: var(--light-color-hero-blob-2);
+  --color-field: var(--light-color-field);
+  --color-field-focus-border: var(--light-color-field-focus-border);
+  --color-hover-border: var(--light-color-hover-border);
+  --color-focus-ring: var(--light-color-focus-ring);
+  --color-focus-ring-soft: var(--light-color-focus-ring-soft);
+  --color-select-focus: var(--light-color-select-focus);
+  --color-chip-idle-bg: var(--light-color-chip-idle-bg);
+  --color-tag-bg: var(--light-color-tag-bg);
+  --color-info-chip: var(--light-color-info-chip);
+  --color-info-chip-hover: var(--light-color-info-chip-hover);
+  --color-info-chip-fg: var(--light-color-info-chip-fg);
+  --color-soft-btn: var(--light-color-soft-btn);
+  --color-soft-btn-border: var(--light-color-soft-btn-border);
+  --color-soft-btn-hover: var(--light-color-soft-btn-hover);
+  --color-accent-soft-strong: var(--light-color-accent-soft-strong);
+  --color-tooltip: var(--light-color-tooltip);
+  --color-tooltip-fg: var(--light-color-tooltip-fg);
+  --color-panel: var(--light-color-panel);
+  --color-drop-border: var(--light-color-drop-border);
+  --color-keycap-edge: var(--light-color-keycap-edge);
+  --color-keycap-bg: var(--light-color-keycap-bg);
+  --overlay-card-shadow: var(--light-overlay-card-shadow);
+  --overlay-fallback-shadow: var(--light-overlay-fallback-shadow);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-text: var(--dark-color-text);
+    --color-background: var(--dark-color-background);
+    --color-logo-primary: var(
+      --flow-accent-dark,
+      var(--dark-color-logo-primary)
+    );
+    --color-warning: var(--dark-color-warning);
+    --color-error: var(--dark-color-error);
+    --color-moss: var(--dark-color-moss);
+    --color-plum: var(--dark-color-plum);
+    --demo-pill-shadow: var(--dark-demo-pill-shadow);
+    --color-demo-window: var(--dark-color-demo-window);
+    --color-demo-lid: var(--dark-color-demo-lid);
+    --color-demo-alu-hi: var(--dark-color-demo-alu-hi);
+    --color-demo-alu-lo: var(--dark-color-demo-alu-lo);
+    --demo-wallpaper: var(--dark-demo-wallpaper);
+    --color-wordmark: var(--dark-color-wordmark);
+    --color-wordmark-stroke: var(--dark-color-wordmark-stroke);
+    --color-mascot-line: var(--dark-color-mascot-line);
+    --color-moss-wash: var(--dark-color-moss-wash);
+    --color-warning-wash: var(--dark-color-warning-wash);
+    --color-error-wash: var(--dark-color-error-wash);
+    --bento-canvas: var(--dark-bento-canvas);
+    --bento-card: var(--dark-bento-card);
+    --bento-card-soft: var(--dark-bento-card-soft);
+    --bento-border: var(--dark-bento-border);
+    --bento-border-strong: var(--dark-bento-border-strong);
+    --bento-shadow: var(--dark-bento-shadow);
+    --bento-shadow-soft: var(--dark-bento-shadow-soft);
+    --bento-hero: var(--dark-bento-hero);
+    --bento-hero-border: var(--dark-bento-hero-border);
+    --bento-rail: var(--dark-bento-rail);
+    --bento-glass: var(--dark-bento-glass);
+    --bento-input: var(--dark-bento-input);
+    --color-ink-2: var(--dark-color-ink-2);
+    --color-ink-3: var(--dark-color-ink-3);
+    --color-line-strong: var(--dark-color-line-strong);
+    --color-line: var(--dark-color-line);
+    --color-wash: var(--dark-color-wash);
+    --color-plum-pick: var(--dark-color-plum-pick);
+    --color-plum-faint: var(--dark-color-plum-faint);
+    --color-rail-active: var(--dark-color-rail-active);
+    --color-rail-active-fg: var(--dark-color-rail-active-fg);
+    --color-rail-icon: var(--dark-color-rail-icon);
+    --color-rail-hover: var(--dark-color-rail-hover);
+    --color-pill-active: var(--dark-color-pill-active);
+    --color-pill-active-fg: var(--dark-color-pill-active-fg);
+    --color-pill-idle: var(--dark-color-pill-idle);
+    --color-pill-soft: var(--dark-color-pill-soft);
+    --color-pill-idle-fg: var(--dark-color-pill-idle-fg);
+    --color-pill-hover: var(--dark-color-pill-hover);
+    --color-pill-hover-fg: var(--dark-color-pill-hover-fg);
+    --pill-shadow: var(--dark-pill-shadow);
+    --color-option-selected: var(--dark-color-option-selected);
+    --color-option-line: var(--dark-color-option-line);
+    --color-option-line-strong: var(--dark-color-option-line-strong);
+    --option-shadow: var(--dark-option-shadow);
+    --color-icon-tile: var(--dark-color-icon-tile);
+    --color-inset: var(--dark-color-inset);
+    --color-inset-border: var(--dark-color-inset-border);
+    --color-chip-active: var(--dark-color-chip-active);
+    --color-chip-active-fg: var(--dark-color-chip-active-fg);
+    --color-recording: var(--dark-color-recording);
+    --color-recording-border: var(--dark-color-recording-border);
+    --color-field-active: var(--dark-color-field-active);
+    --color-textarea-active: var(--dark-color-textarea-active);
+    --color-menu-bg: var(--dark-color-menu-bg);
+    --color-menu-hover: var(--dark-color-menu-hover);
+    --color-menu-selected: var(--dark-color-menu-selected);
+    --select-menu-shadow: var(--dark-select-menu-shadow);
+    --color-card-hover-border: var(--dark-color-card-hover-border);
+    --logo-mark-shadow: var(--dark-logo-mark-shadow);
+    --color-primary-fg: var(--dark-color-primary-fg);
+    --color-hero-blob-1: var(--dark-color-hero-blob-1);
+    --color-hero-blob-2: var(--dark-color-hero-blob-2);
+    --color-field: var(--dark-color-field);
+    --color-field-focus-border: var(--dark-color-field-focus-border);
+    --color-hover-border: var(--dark-color-hover-border);
+    --color-focus-ring: var(--dark-color-focus-ring);
+    --color-focus-ring-soft: var(--dark-color-focus-ring-soft);
+    --color-select-focus: var(--dark-color-select-focus);
+    --color-chip-idle-bg: var(--dark-color-chip-idle-bg);
+    --color-tag-bg: var(--dark-color-tag-bg);
+    --color-info-chip: var(--dark-color-info-chip);
+    --color-info-chip-hover: var(--dark-color-info-chip-hover);
+    --color-info-chip-fg: var(--dark-color-info-chip-fg);
+    --color-soft-btn: var(--dark-color-soft-btn);
+    --color-soft-btn-border: var(--dark-color-soft-btn-border);
+    --color-soft-btn-hover: var(--dark-color-soft-btn-hover);
+    --color-accent-soft-strong: var(--dark-color-accent-soft-strong);
+    --color-tooltip: var(--dark-color-tooltip);
+    --color-tooltip-fg: var(--dark-color-tooltip-fg);
+    --color-panel: var(--dark-color-panel);
+    --color-drop-border: var(--dark-color-drop-border);
+    --color-keycap-edge: var(--dark-color-keycap-edge);
+    --color-keycap-bg: var(--dark-color-keycap-bg);
+    --overlay-card-shadow: var(--dark-overlay-card-shadow);
+    --overlay-fallback-shadow: var(--dark-overlay-fallback-shadow);
+  }
+}
+
+/*
+ * Explicit theme override, driven by the `theme` setting via
+ * `document.documentElement.dataset.theme`. When set, the higher-specificity
+ * attribute selectors win over the `prefers-color-scheme` media query above,
+ * so a user can keep Flow light or dark regardless of the OS setting.
+ * `system` (or no attribute) leaves the OS in charge.
+ *
+ * Lives here (not in App.css) so every window that imports the shared palette —
+ * the settings window and the recording overlay alike — honours the override.
+ */
+:root[data-theme="light"] {
+  --color-text: var(--light-color-text);
+  --color-background: var(--light-color-background);
+  --color-logo-primary: var(
+    --flow-accent-light,
+    var(--light-color-logo-primary)
+  );
+  --color-warning: var(--light-color-warning);
+  --color-error: var(--light-color-error);
+  --color-moss: var(--light-color-moss);
+  --color-plum: var(--light-color-plum);
+  --demo-pill-shadow: var(--light-demo-pill-shadow);
+  --color-demo-window: var(--light-color-demo-window);
+  --color-demo-lid: var(--light-color-demo-lid);
+  --color-demo-alu-hi: var(--light-color-demo-alu-hi);
+  --color-demo-alu-lo: var(--light-color-demo-alu-lo);
+  --demo-wallpaper: var(--light-demo-wallpaper);
+  --color-wordmark: var(--light-color-wordmark);
+  --color-wordmark-stroke: var(--light-color-wordmark-stroke);
+  --color-mascot-line: var(--light-color-mascot-line);
+  --color-moss-wash: var(--light-color-moss-wash);
+  --color-warning-wash: var(--light-color-warning-wash);
+  --color-error-wash: var(--light-color-error-wash);
+  --bento-canvas: var(--light-bento-canvas);
+  --bento-card: var(--light-bento-card);
+  --bento-card-soft: var(--light-bento-card-soft);
+  --bento-border: var(--light-bento-border);
+  --bento-border-strong: var(--light-bento-border-strong);
+  --bento-shadow: var(--light-bento-shadow);
+  --bento-shadow-soft: var(--light-bento-shadow-soft);
+  --bento-hero: var(--light-bento-hero);
+  --bento-hero-border: var(--light-bento-hero-border);
+  --bento-rail: var(--light-bento-rail);
+  --bento-glass: var(--light-bento-glass);
+  --bento-input: var(--light-bento-input);
+  --color-ink-2: var(--light-color-ink-2);
+  --color-ink-3: var(--light-color-ink-3);
+  --color-line-strong: var(--light-color-line-strong);
+  --color-line: var(--light-color-line);
+  --color-wash: var(--light-color-wash);
+  --color-plum-pick: var(--light-color-plum-pick);
+  --color-plum-faint: var(--light-color-plum-faint);
+  --color-rail-active: var(--light-color-rail-active);
+  --color-rail-active-fg: var(--light-color-rail-active-fg);
+  --color-rail-icon: var(--light-color-rail-icon);
+  --color-rail-hover: var(--light-color-rail-hover);
+  --color-pill-active: var(--light-color-pill-active);
+  --color-pill-active-fg: var(--light-color-pill-active-fg);
+  --color-pill-idle: var(--light-color-pill-idle);
+  --color-pill-soft: var(--light-color-pill-soft);
+  --color-pill-idle-fg: var(--light-color-pill-idle-fg);
+  --color-pill-hover: var(--light-color-pill-hover);
+  --color-pill-hover-fg: var(--light-color-pill-hover-fg);
+  --pill-shadow: var(--light-pill-shadow);
+  --color-option-selected: var(--light-color-option-selected);
+  --color-option-line: var(--light-color-option-line);
+  --color-option-line-strong: var(--light-color-option-line-strong);
+  --option-shadow: var(--light-option-shadow);
+  --color-icon-tile: var(--light-color-icon-tile);
+  --color-inset: var(--light-color-inset);
+  --color-inset-border: var(--light-color-inset-border);
+  --color-chip-active: var(--light-color-chip-active);
+  --color-chip-active-fg: var(--light-color-chip-active-fg);
+  --color-recording: var(--light-color-recording);
+  --color-recording-border: var(--light-color-recording-border);
+  --color-field-active: var(--light-color-field-active);
+  --color-textarea-active: var(--light-color-textarea-active);
+  --color-menu-bg: var(--light-color-menu-bg);
+  --color-menu-hover: var(--light-color-menu-hover);
+  --color-menu-selected: var(--light-color-menu-selected);
+  --select-menu-shadow: var(--light-select-menu-shadow);
+  --color-card-hover-border: var(--light-color-card-hover-border);
+  --logo-mark-shadow: var(--light-logo-mark-shadow);
+  --color-primary-fg: var(--light-color-primary-fg);
+  --color-hero-blob-1: var(--light-color-hero-blob-1);
+  --color-hero-blob-2: var(--light-color-hero-blob-2);
+  --color-field: var(--light-color-field);
+  --color-field-focus-border: var(--light-color-field-focus-border);
+  --color-hover-border: var(--light-color-hover-border);
+  --color-focus-ring: var(--light-color-focus-ring);
+  --color-focus-ring-soft: var(--light-color-focus-ring-soft);
+  --color-select-focus: var(--light-color-select-focus);
+  --color-chip-idle-bg: var(--light-color-chip-idle-bg);
+  --color-tag-bg: var(--light-color-tag-bg);
+  --color-info-chip: var(--light-color-info-chip);
+  --color-info-chip-hover: var(--light-color-info-chip-hover);
+  --color-info-chip-fg: var(--light-color-info-chip-fg);
+  --color-soft-btn: var(--light-color-soft-btn);
+  --color-soft-btn-border: var(--light-color-soft-btn-border);
+  --color-soft-btn-hover: var(--light-color-soft-btn-hover);
+  --color-accent-soft-strong: var(--light-color-accent-soft-strong);
+  --color-tooltip: var(--light-color-tooltip);
+  --color-tooltip-fg: var(--light-color-tooltip-fg);
+  --color-panel: var(--light-color-panel);
+  --color-drop-border: var(--light-color-drop-border);
+  --color-keycap-edge: var(--light-color-keycap-edge);
+  --color-keycap-bg: var(--light-color-keycap-bg);
+  --overlay-card-shadow: var(--light-overlay-card-shadow);
+  --overlay-fallback-shadow: var(--light-overlay-fallback-shadow);
+}
+
+:root[data-theme="dark"] {
+  --color-text: var(--dark-color-text);
+  --color-background: var(--dark-color-background);
+  --color-logo-primary: var(--flow-accent-dark, var(--dark-color-logo-primary));
+  --color-warning: var(--dark-color-warning);
+  --color-error: var(--dark-color-error);
+  --color-moss: var(--dark-color-moss);
+  --color-plum: var(--dark-color-plum);
+  --demo-pill-shadow: var(--dark-demo-pill-shadow);
+  --color-demo-window: var(--dark-color-demo-window);
+  --color-demo-lid: var(--dark-color-demo-lid);
+  --color-demo-alu-hi: var(--dark-color-demo-alu-hi);
+  --color-demo-alu-lo: var(--dark-color-demo-alu-lo);
+  --demo-wallpaper: var(--dark-demo-wallpaper);
+  --color-wordmark: var(--dark-color-wordmark);
+  --color-wordmark-stroke: var(--dark-color-wordmark-stroke);
+  --color-mascot-line: var(--dark-color-mascot-line);
+  --color-moss-wash: var(--dark-color-moss-wash);
+  --color-warning-wash: var(--dark-color-warning-wash);
+  --color-error-wash: var(--dark-color-error-wash);
+  --bento-canvas: var(--dark-bento-canvas);
+  --bento-card: var(--dark-bento-card);
+  --bento-card-soft: var(--dark-bento-card-soft);
+  --bento-border: var(--dark-bento-border);
+  --bento-border-strong: var(--dark-bento-border-strong);
+  --bento-shadow: var(--dark-bento-shadow);
+  --bento-shadow-soft: var(--dark-bento-shadow-soft);
+  --bento-hero: var(--dark-bento-hero);
+  --bento-hero-border: var(--dark-bento-hero-border);
+  --bento-rail: var(--dark-bento-rail);
+  --bento-glass: var(--dark-bento-glass);
+  --bento-input: var(--dark-bento-input);
+  --color-ink-2: var(--dark-color-ink-2);
+  --color-ink-3: var(--dark-color-ink-3);
+  --color-line-strong: var(--dark-color-line-strong);
+  --color-line: var(--dark-color-line);
+  --color-wash: var(--dark-color-wash);
+  --color-plum-pick: var(--dark-color-plum-pick);
+  --color-plum-faint: var(--dark-color-plum-faint);
+  --color-rail-active: var(--dark-color-rail-active);
+  --color-rail-active-fg: var(--dark-color-rail-active-fg);
+  --color-rail-icon: var(--dark-color-rail-icon);
+  --color-rail-hover: var(--dark-color-rail-hover);
+  --color-pill-active: var(--dark-color-pill-active);
+  --color-pill-active-fg: var(--dark-color-pill-active-fg);
+  --color-pill-idle: var(--dark-color-pill-idle);
+  --color-pill-soft: var(--dark-color-pill-soft);
+  --color-pill-idle-fg: var(--dark-color-pill-idle-fg);
+  --color-pill-hover: var(--dark-color-pill-hover);
+  --color-pill-hover-fg: var(--dark-color-pill-hover-fg);
+  --pill-shadow: var(--dark-pill-shadow);
+  --color-option-selected: var(--dark-color-option-selected);
+  --color-option-line: var(--dark-color-option-line);
+  --color-option-line-strong: var(--dark-color-option-line-strong);
+  --option-shadow: var(--dark-option-shadow);
+  --color-icon-tile: var(--dark-color-icon-tile);
+  --color-inset: var(--dark-color-inset);
+  --color-inset-border: var(--dark-color-inset-border);
+  --color-chip-active: var(--dark-color-chip-active);
+  --color-chip-active-fg: var(--dark-color-chip-active-fg);
+  --color-recording: var(--dark-color-recording);
+  --color-recording-border: var(--dark-color-recording-border);
+  --color-field-active: var(--dark-color-field-active);
+  --color-textarea-active: var(--dark-color-textarea-active);
+  --color-menu-bg: var(--dark-color-menu-bg);
+  --color-menu-hover: var(--dark-color-menu-hover);
+  --color-menu-selected: var(--dark-color-menu-selected);
+  --select-menu-shadow: var(--dark-select-menu-shadow);
+  --color-card-hover-border: var(--dark-color-card-hover-border);
+  --logo-mark-shadow: var(--dark-logo-mark-shadow);
+  --color-primary-fg: var(--dark-color-primary-fg);
+  --color-hero-blob-1: var(--dark-color-hero-blob-1);
+  --color-hero-blob-2: var(--dark-color-hero-blob-2);
+  --color-field: var(--dark-color-field);
+  --color-field-focus-border: var(--dark-color-field-focus-border);
+  --color-hover-border: var(--dark-color-hover-border);
+  --color-focus-ring: var(--dark-color-focus-ring);
+  --color-focus-ring-soft: var(--dark-color-focus-ring-soft);
+  --color-select-focus: var(--dark-color-select-focus);
+  --color-chip-idle-bg: var(--dark-color-chip-idle-bg);
+  --color-tag-bg: var(--dark-color-tag-bg);
+  --color-info-chip: var(--dark-color-info-chip);
+  --color-info-chip-hover: var(--dark-color-info-chip-hover);
+  --color-info-chip-fg: var(--dark-color-info-chip-fg);
+  --color-soft-btn: var(--dark-color-soft-btn);
+  --color-soft-btn-border: var(--dark-color-soft-btn-border);
+  --color-soft-btn-hover: var(--dark-color-soft-btn-hover);
+  --color-accent-soft-strong: var(--dark-color-accent-soft-strong);
+  --color-tooltip: var(--dark-color-tooltip);
+  --color-tooltip-fg: var(--dark-color-tooltip-fg);
+  --color-panel: var(--dark-color-panel);
+  --color-drop-border: var(--dark-color-drop-border);
+  --color-keycap-edge: var(--dark-color-keycap-edge);
+  --color-keycap-bg: var(--dark-color-keycap-bg);
+  --overlay-card-shadow: var(--dark-overlay-card-shadow);
+  --overlay-fallback-shadow: var(--dark-overlay-fallback-shadow);
+}
+
+/* No color-mix() in old WebKit (macOS 10.15–12): the themed source variables
+   above resolve to transparent there, so they get precomputed values. Mixing
+   with `transparent` is the color at that alpha. */
+@supports not (color: color-mix(in srgb, red 50%, blue)) {
+  :root {
+    --dark-color-demo-window: rgba(17.88, 21.72, 29.4, 1);
+    --light-demo-wallpaper:
+      radial-gradient(
+        110% 80% at 90% 105%,
+        rgba(172.85, 195.85, 245.4, 1) 0%,
+        transparent 60%
+      ),
+      radial-gradient(
+        90% 80% at 5% -5%,
+        rgba(191.55, 231.35, 251.45, 1) 0%,
+        transparent 62%
+      ),
+      rgba(233.9, 244.7, 252.65, 1);
+    --dark-demo-wallpaper:
+      radial-gradient(
+        110% 80% at 90% 105%,
+        rgba(29.12, 48.72, 75.2, 1) 0%,
+        transparent 60%
+      ),
+      radial-gradient(
+        90% 80% at 5% -5%,
+        rgba(38.94, 42.6, 95.14, 1) 0%,
+        transparent 62%
+      ),
+      #080c14;
+    --light-demo-pill-shadow:
+      0 0 0 1px rgba(37, 99, 235, 0.16),
+      0 10px 26px -10px rgba(15, 23, 42, 0.28);
+    --dark-demo-pill-shadow:
+      0 0 0 1px rgba(96, 165, 250, 0.2), 0 10px 26px -10px rgba(0, 0, 0, 0.6);
+    --light-color-moss-wash: rgba(217.08, 236.24, 233.48, 1);
+    --dark-color-moss-wash: rgba(14.16, 39.86, 38.62, 1);
+    --light-color-warning-wash: rgba(242.52, 232.52, 221.6, 1);
+    --dark-color-warning-wash: rgba(42.02, 37.06, 22.24, 1);
+    --light-color-error-wash: rgba(242.88, 222.8, 225.44, 1);
+    --dark-color-error-wash: rgba(41.6, 26.14, 33.02, 1);
+
+    --light-color-ink-2: rgba(11, 18, 32, 0.62);
+    --light-color-line-strong: rgba(100, 116, 139, 0.64);
+    --light-color-line: rgba(100, 116, 139, 0.24);
+    --light-color-wash: rgba(100, 116, 139, 0.1);
+
+    --light-color-plum-pick: rgba(15, 23, 42, 0.6);
+    --dark-color-plum-pick: rgba(248, 250, 252, 0.6);
+    --light-color-plum-faint: rgba(15, 23, 42, 0.22);
+    --dark-color-plum-faint: rgba(248, 250, 252, 0.22);
+
+    --light-color-option-selected: rgba(37, 99, 235, 0.1);
+    --light-color-option-line: rgba(37, 99, 235, 0.5);
+    --light-color-option-line-strong: #2563eb;
+    --light-option-shadow: 0 0 0 1px rgba(37, 99, 235, 0.35);
+    --light-color-icon-tile: rgba(37, 99, 235, 0.12);
+    --light-color-inset: rgba(37, 99, 235, 0.06);
+    --light-color-inset-border: rgba(37, 99, 235, 0.2);
+    --light-color-chip-active: rgba(37, 99, 235, 0.2);
+    --light-color-chip-active-fg: #0b1220;
+    --light-color-recording: rgba(37, 99, 235, 0.12);
+    --light-color-recording-border: rgba(37, 99, 235, 0.35);
+    --light-color-textarea-active: rgba(37, 99, 235, 0.1);
+    --light-color-menu-hover: rgba(37, 99, 235, 0.1);
+    --light-color-menu-selected: rgba(37, 99, 235, 0.15);
+    --light-color-card-hover-border: rgba(37, 99, 235, 0.35);
+    --light-color-focus-ring-soft: rgba(37, 99, 235, 0.15);
+    --light-color-select-focus: rgba(37, 99, 235, 0.2);
+    --light-color-info-chip: rgba(37, 99, 235, 0.12);
+    --light-color-info-chip-hover: rgba(37, 99, 235, 0.18);
+    --light-color-soft-btn: rgba(37, 99, 235, 0.15);
+    --light-color-soft-btn-border: rgba(37, 99, 235, 0.2);
+    --light-color-soft-btn-hover: rgba(37, 99, 235, 0.2);
+    --light-color-accent-soft-strong: rgba(37, 99, 235, 0.2);
+    --light-color-drop-border: rgba(37, 99, 235, 0.7);
+  }
+}

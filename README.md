@@ -7,6 +7,9 @@ Designed and developed by **Sahil Shaikh**.
 # UI
 
 <img width="1917" height="1012" alt="Screenshot 2026-12-18 211344" src="https://github.com/user-attachments/assets/a8120be7-2cc9-4423-bc3a-d4935596a04c" />
+<img width="1917" height="1017" alt="Screenshot 2026-12-18 213026" src="https://github.com/user-attachments/assets/a373804d-3eb5-4ad3-8cef-b11476c43829" />
+
+
 
 ## Features
 
@@ -18,7 +21,7 @@ Designed and developed by **Sahil Shaikh**.
 - **Privacy controls**: Model profiles, local-only options and clear privacy indicators.
 - **Shortcuts and automatic insertion**: Hold or tap a global shortcut and Flow types the result where your cursor is.
 
-![Uploading Gemini_Generated_Image_b85c59d7f7d87c5a-clean.png…]()
+<img width="2688" height="1512" alt="Gemini_Generated_Image_b85c59d7f7d87c5a-clean" src="https://github.com/user-attachments/assets/1f834fae-b7fb-467b-a241-78aa53881394" />
 
 ## Development
 

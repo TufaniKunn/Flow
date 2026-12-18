@@ -4,6 +4,10 @@ Flow is a fast, private desktop voice-to-text and writing assistant for Windows,
 
 Designed and developed by **Sahil Shaikh**.
 
+# UI
+
+<img width="1917" height="1012" alt="Screenshot 2026-12-18 211344" src="https://github.com/user-attachments/assets/a8120be7-2cc9-4423-bc3a-d4935596a04c" />
+
 ## Features
 
 - **Output formats**: Classic, Structured (Email, Message, AI Prompt, Documentation, Meeting Notes, Professional, and more) and custom formats with your own instructions, tone, rules, examples and output language.
@@ -13,6 +17,8 @@ Designed and developed by **Sahil Shaikh**.
 - **History**: Search, edit, rename, star and export your transcriptions.
 - **Privacy controls**: Model profiles, local-only options and clear privacy indicators.
 - **Shortcuts and automatic insertion**: Hold or tap a global shortcut and Flow types the result where your cursor is.
+
+![Uploading Gemini_Generated_Image_b85c59d7f7d87c5a-clean.png…]()
 
 ## Development
 

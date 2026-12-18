@@ -8,6 +8,7 @@ Designed and developed by **Sahil Shaikh**.
 
 ## Black Theme
 <img width="1917" height="1012" alt="Screenshot 2026-12-18 211344" src="https://github.com/user-attachments/assets/a8120be7-2cc9-4423-bc3a-d4935596a04c" />
+
 ## White Theme
 <img width="1917" height="1017" alt="Screenshot 2026-12-18 213026" src="https://github.com/user-attachments/assets/a373804d-3eb5-4ad3-8cef-b11476c43829" />
 

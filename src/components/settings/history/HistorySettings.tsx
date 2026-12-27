@@ -55,7 +55,7 @@ const IconButton: React.FC<{
   <button
     onClick={onClick}
     disabled={disabled}
-    className={`p-1.5 rounded-full flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:text-text/20 hover:bg-wash ${
+    className={`a-press p-1.5 rounded-full flex items-center justify-center transition-colors duration-150 cursor-pointer disabled:cursor-not-allowed disabled:text-text/20 hover:bg-wash ${
       active
         ? "text-logo-primary hover:text-logo-primary"
         : "text-ink-3 hover:text-logo-primary"
@@ -648,7 +648,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
   }
 
   return (
-    <div className="px-4 py-3.5 pb-5 flex flex-col gap-3">
+    <div className="a-row-in px-4 py-3.5 pb-5 flex flex-col gap-3">
       <div className="flex justify-between items-center gap-3">
         <div className="flex items-center gap-2 min-w-0">
           <p className="text-sm font-medium shrink-0">{formattedDate}</p>
@@ -690,7 +690,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
             title={t("settings.history.copyToClipboard")}
           >
             {showCopied ? (
-              <Check width={16} height={16} />
+              <Check key="copied" className="a-pop" width={16} height={16} />
             ) : (
               <Copy width={16} height={16} />
             )}
@@ -739,7 +739,7 @@ const HistoryEntryComponent: React.FC<HistoryEntryProps> = ({
       </div>
 
       {editing && (
-        <div className="flex flex-col gap-2 pb-2 w-full">
+        <div className="flow-tab-panel-enter flex flex-col gap-2 pb-2 w-full">
           <input
             type="text"
             value={draftTitle}

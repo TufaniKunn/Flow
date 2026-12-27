@@ -76,7 +76,7 @@ export const TitleBar: React.FC = () => {
           aria-label={t("titlebar.minimize")}
           title={t("titlebar.minimize")}
           onClick={() => win.minimize().catch(() => {})}
-          className="flex w-11 items-center justify-center text-ink-2 transition-colors hover:bg-wash hover:text-text cursor-pointer"
+          className="a-press flex w-11 items-center justify-center text-ink-2 transition-colors hover:bg-wash hover:text-text cursor-pointer"
         >
           <Minus className="h-4 w-4" strokeWidth={1.8} />
         </button>
@@ -87,7 +87,7 @@ export const TitleBar: React.FC = () => {
           }
           title={maximized ? t("titlebar.restore") : t("titlebar.maximize")}
           onClick={() => win.toggleMaximize().catch(() => {})}
-          className="flex w-11 items-center justify-center text-ink-2 transition-colors hover:bg-wash hover:text-text cursor-pointer"
+          className="a-press flex w-11 items-center justify-center text-ink-2 transition-colors hover:bg-wash hover:text-text cursor-pointer"
         >
           {maximized ? (
             <Copy className="h-3.5 w-3.5" strokeWidth={1.8} />
@@ -100,7 +100,7 @@ export const TitleBar: React.FC = () => {
           aria-label={t("titlebar.close")}
           title={t("titlebar.close")}
           onClick={() => win.close().catch(() => {})}
-          className="flex w-11 items-center justify-center text-ink-2 transition-colors hover:bg-[#e81123] hover:text-white cursor-pointer"
+          className="a-press flex w-11 items-center justify-center text-ink-2 transition-colors hover:bg-[#e81123] hover:text-white cursor-pointer"
         >
           <X className="h-4 w-4" strokeWidth={1.8} />
         </button>

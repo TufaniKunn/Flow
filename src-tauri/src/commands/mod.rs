@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod catalog;
 pub mod flow;
 pub mod history;
 pub mod models;

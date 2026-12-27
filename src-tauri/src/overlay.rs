@@ -3,6 +3,7 @@ use crate::notices::Notice;
 use crate::settings;
 use crate::settings::{OverlayPosition, OverlayStyle};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize};
 
@@ -414,9 +415,14 @@ fn place_windows_overlay(
     Ok(())
 }
 
-/// Creates the recording overlay window and keeps it hidden by default
+/// Build the overlay window, optionally telling its page which state and
+/// payload to render on first paint. The lazy Windows window has no earlier
+/// event listener, so the state travels in the startup script.
 #[cfg(not(target_os = "macos"))]
-pub fn create_recording_overlay(app_handle: &AppHandle) {
+fn build_recording_overlay(
+    app_handle: &AppHandle,
+    initial_state: Option<&str>,
+) -> Option<tauri::WebviewWindow> {
     // On Linux (Wayland), monitor detection often fails, but we don't need exact coordinates
     // for Layer Shell as we use anchors. On other platforms, we require a monitor.
     #[cfg(not(target_os = "linux"))]
@@ -424,7 +430,7 @@ pub fn create_recording_overlay(app_handle: &AppHandle) {
         let position = calculate_overlay_position(app_handle, OVERLAY_WIDTH, OVERLAY_HEIGHT);
         if position.is_none() {
             debug!("Failed to determine overlay position, not creating overlay window");
-            return;
+            return None;
         }
     }
 
@@ -462,11 +468,37 @@ pub fn create_recording_overlay(app_handle: &AppHandle) {
     .focused(false)
     .visible(false);
 
+    #[cfg(target_os = "windows")]
+    {
+        builder = builder.additional_browser_args(crate::WINDOWS_BROWSER_ARGS);
+    }
+
+    if let Some(state) = initial_state {
+        let state_json =
+            serde_json::to_string(state).unwrap_or_else(|_| "\"recording\"".to_string());
+        let mut script = format!("window.__FLOW_OVERLAY_STATE__ = {state_json};");
+        if state == "fallback" {
+            if let Some((transcript, error)) = crate::actions::pending_fallback_payload(app_handle)
+            {
+                let payload = serde_json::json!({ "transcript": transcript, "error": error });
+                script.push_str(&format!("window.__FLOW_OVERLAY_FALLBACK__ = {payload};"));
+            }
+        } else if state == "notice" || state == "live_notice" {
+            if let Ok(slot) = PENDING_OVERLAY_NOTICE.lock() {
+                if let Some(notice) = slot.as_ref() {
+                    if let Ok(json) = serde_json::to_string(notice) {
+                        script.push_str(&format!("window.__FLOW_OVERLAY_NOTICE__ = {json};"));
+                    }
+                }
+            }
+        }
+        builder = builder.initialization_script(script);
+    }
+
     if let Some(data_dir) = crate::portable::data_dir() {
         builder = builder.data_directory(data_dir.join("webview"));
     }
 
-    #[allow(unused_variables)]
     match builder.build() {
         Ok(window) => {
             #[cfg(target_os = "linux")]
@@ -484,12 +516,21 @@ pub fn create_recording_overlay(app_handle: &AppHandle) {
                 }
             }
 
-            debug!("Recording overlay window created successfully (hidden)");
+            debug!("Recording overlay window created successfully");
+            Some(window)
         }
         Err(e) => {
             debug!("Failed to create recording overlay window: {}", e);
+            None
         }
     }
+}
+
+/// Creates the recording overlay window and keeps it hidden by default
+#[cfg(not(target_os = "macos"))]
+#[allow(dead_code)]
+pub fn create_recording_overlay(app_handle: &AppHandle) {
+    let _ = build_recording_overlay(app_handle, None);
 }
 
 /// Creates the recording overlay panel and keeps it hidden by default (macOS)
@@ -557,7 +598,15 @@ fn show_overlay_state(app_handle: &AppHandle, state: &str) {
 fn show_overlay_state_on_main(app_handle: &AppHandle, state: &str) {
     // Size the overlay for this state (compact vs. streaming), then position it.
     let (width, height) = overlay_dimensions(state);
-    if let Some(overlay_window) = app_handle.get_webview_window("recording_overlay") {
+    // On Windows the overlay is destroyed when idle and built again here on
+    // demand. The startup script carries this state to the fresh page.
+    #[cfg(target_os = "windows")]
+    let overlay_window = app_handle
+        .get_webview_window("recording_overlay")
+        .or_else(|| build_recording_overlay(app_handle, Some(state)));
+    #[cfg(not(target_os = "windows"))]
+    let overlay_window = app_handle.get_webview_window("recording_overlay");
+    if let Some(overlay_window) = overlay_window {
         // Invalidate any delayed hide still in flight from a previous session
         // (see `hide_recording_overlay`).
         OVERLAY_SHOW_GENERATION.fetch_add(1, Ordering::SeqCst);
@@ -696,10 +745,13 @@ pub fn show_overlay_notice(app_handle: &AppHandle, notice: &Notice) {
     let state = notice_state(OVERLAY_SESSION_LIVE.load(Ordering::SeqCst));
     let handle = app_handle.clone();
     let notice = notice.clone();
+    *PENDING_OVERLAY_NOTICE.lock().unwrap() = Some(notice.clone());
     // On the main thread for the same reason as show_overlay_state.
     let _ = app_handle.run_on_main_thread(move || {
         let _ = handle.emit_to("recording_overlay", "overlay-notice", notice);
         show_overlay_state_on_main(&handle, state);
+        // A lazily built overlay already read this from its startup script.
+        *PENDING_OVERLAY_NOTICE.lock().unwrap() = None;
 
         let generation = OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst);
         OVERLAY_NOTICE_GENERATION.store(generation, Ordering::SeqCst);
@@ -786,6 +838,10 @@ static OVERLAY_NOTICE_GENERATION: AtomicU64 = AtomicU64::new(u64::MAX);
 /// Set while the overlay shows a recording or transcribing session.
 static OVERLAY_SESSION_SHOWING: AtomicBool = AtomicBool::new(false);
 
+/// The notice being shown, kept briefly so a lazily created overlay can read
+/// it in its startup script.
+static PENDING_OVERLAY_NOTICE: Mutex<Option<Notice>> = Mutex::new(None);
+
 /// Whether the overlay's current session uses the Live window. The style alone
 /// can't say: a model that doesn't stream gets the compact pill under Live too.
 static OVERLAY_SESSION_LIVE: AtomicBool = AtomicBool::new(false);
@@ -812,6 +868,26 @@ pub fn hide_recording_overlay(app_handle: &AppHandle) {
                 return;
             }
             let _ = window_clone.hide();
+
+            // Windows: release the hidden overlay's WebView2 memory after a
+            // short idle period. The next session rebuilds it on demand.
+            #[cfg(target_os = "windows")]
+            {
+                const OVERLAY_DESTROY_IDLE: std::time::Duration =
+                    std::time::Duration::from_secs(30);
+                std::thread::sleep(OVERLAY_DESTROY_IDLE);
+                if OVERLAY_SHOW_GENERATION.load(Ordering::SeqCst) != scheduled_at {
+                    return;
+                }
+                if let Some(window) = window_clone
+                    .app_handle()
+                    .get_webview_window("recording_overlay")
+                {
+                    if let Err(e) = window.destroy() {
+                        log::debug!("Failed to destroy idle overlay window: {e}");
+                    }
+                }
+            }
         });
     }
 }

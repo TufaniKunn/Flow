@@ -152,7 +152,14 @@ export const FormatsSettings: React.FC = () => {
       builtin: false,
       mode: format.builtin ? "custom" : format.mode,
     };
-    await saveFormats([...formats, copy]);
+    // Put the copy right after its source so it is visible where the user clicked.
+    const index = formats.findIndex((f) => f.id === format.id);
+    const next =
+      index === -1
+        ? [...formats, copy]
+        : [...formats.slice(0, index + 1), copy, ...formats.slice(index + 1)];
+    await saveFormats(next);
+    notify({ title: t("flow.formats.duplicated") });
   };
 
   const handleDelete = async (format: OutputFormat) => {
@@ -173,6 +180,7 @@ export const FormatsSettings: React.FC = () => {
     a.download = "flow-formats.json";
     a.click();
     URL.revokeObjectURL(url);
+    notify({ title: t("flow.formats.exported") });
   };
 
   const handleImport = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -214,6 +222,7 @@ export const FormatsSettings: React.FC = () => {
         });
       }
       await saveFormats(merged);
+      notify({ title: t("flow.formats.imported") });
     } catch (error) {
       console.error("Failed to import formats:", error);
       notify({ title: t("flow.formats.importError") });
@@ -403,35 +412,39 @@ export const FormatsSettings: React.FC = () => {
                     <button
                       type="button"
                       title={t("flow.common.edit")}
+                      aria-label={t("flow.common.edit")}
                       onClick={() => openEdit(format)}
-                      className="rounded-md p-1.5 text-ink-3 hover:bg-wash hover:text-text cursor-pointer"
+                      className="rounded-md p-2 text-ink-3 hover:bg-wash hover:text-text cursor-pointer"
                     >
-                      <Pencil className="h-3.5 w-3.5" />
+                      <Pencil className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       title={t("flow.common.duplicate")}
+                      aria-label={t("flow.common.duplicate")}
                       onClick={() => handleDuplicate(format)}
-                      className="rounded-md p-1.5 text-ink-3 hover:bg-wash hover:text-text cursor-pointer"
+                      className="rounded-md p-2 text-ink-3 hover:bg-wash hover:text-text cursor-pointer"
                     >
-                      <Copy className="h-3.5 w-3.5" />
+                      <Copy className="h-4 w-4" />
                     </button>
                     <button
                       type="button"
                       title={t("flow.common.export")}
+                      aria-label={t("flow.common.export")}
                       onClick={() => handleExport([format])}
-                      className="rounded-md p-1.5 text-ink-3 hover:bg-wash hover:text-text cursor-pointer"
+                      className="rounded-md p-2 text-ink-3 hover:bg-wash hover:text-text cursor-pointer"
                     >
-                      <Download className="h-3.5 w-3.5" />
+                      <Download className="h-4 w-4" />
                     </button>
                     {!format.builtin && (
                       <button
                         type="button"
                         title={t("flow.common.delete")}
+                        aria-label={t("flow.common.delete")}
                         onClick={() => handleDelete(format)}
-                        className="rounded-md p-1.5 text-ink-3 hover:bg-error-wash hover:text-error cursor-pointer"
+                        className="rounded-md p-2 text-ink-3 hover:bg-error-wash hover:text-error cursor-pointer"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <Trash2 className="h-4 w-4" />
                       </button>
                     )}
                   </div>

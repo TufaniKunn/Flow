@@ -55,3 +55,69 @@ pub fn trim_freed_memory() {
 
 #[cfg(not(all(target_os = "linux", target_env = "gnu")))]
 pub fn trim_freed_memory() {}
+
+/// Ask Windows to trim this process's working set, so idle pages can be
+/// reclaimed by the OS. Only call this when the main window is hidden or
+/// minimized and no recording or transcription is active.
+#[cfg(target_os = "windows")]
+pub fn trim_working_set() {
+    use windows::Win32::System::Memory::{
+        SetProcessWorkingSetSizeEx, SETPROCESSWORKINGSETSIZEEX_FLAGS,
+    };
+    use windows::Win32::System::Threading::GetCurrentProcess;
+
+    // SAFETY: GetCurrentProcess returns a pseudo-handle for this process, and
+    // SetProcessWorkingSetSizeEx only changes this process's memory accounting.
+    // Passing usize::MAX for both sizes asks Windows to remove as many pages
+    // from the working set as it can.
+    unsafe {
+        let process = GetCurrentProcess();
+        if let Err(error) = SetProcessWorkingSetSizeEx(
+            process,
+            usize::MAX,
+            usize::MAX,
+            SETPROCESSWORKINGSETSIZEEX_FLAGS(0),
+        ) {
+            log::debug!("Failed to trim the process working set: {error}");
+        }
+    }
+}
+
+#[cfg(not(target_os = "windows"))]
+pub fn trim_working_set() {}
+
+/// Trim the Windows working set only while the main window is hidden or
+/// minimized and nothing is recording or transcribing.
+pub fn trim_working_set_if_idle(app: &tauri::AppHandle) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::sync::Arc;
+        use tauri::Manager;
+
+        let hidden_or_minimized = match app.get_webview_window("main") {
+            Some(window) => {
+                !window.is_visible().unwrap_or(false) || window.is_minimized().unwrap_or(false)
+            }
+            None => true,
+        };
+        if !hidden_or_minimized {
+            return;
+        }
+
+        let recording = app
+            .try_state::<Arc<crate::managers::audio::AudioRecordingManager>>()
+            .is_some_and(|audio| audio.is_recording());
+        let transcribing = app
+            .try_state::<Arc<crate::managers::transcription::TranscriptionManager>>()
+            .is_some_and(|transcription| transcription.job_active());
+        if recording || transcribing || crate::overlay::is_session_showing() {
+            return;
+        }
+
+        trim_working_set();
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = app;
+    }
+}

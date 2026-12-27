@@ -33,6 +33,16 @@ pub async fn toggle_history_entry_saved(
         .map_err(|e| e.to_string())
 }
 
+/// History recordings are plain file names inside the recordings directory.
+fn is_safe_audio_file_name(file_name: &str) -> bool {
+    !file_name.is_empty()
+        && file_name.len() <= 255
+        && file_name != "."
+        && file_name != ".."
+        && !file_name.contains(['/', '\\', '\0'])
+        && !file_name.chars().any(|c| c.is_control())
+}
+
 #[tauri::command]
 #[specta::specta]
 pub async fn get_audio_file_path(
@@ -40,6 +50,11 @@ pub async fn get_audio_file_path(
     history_manager: State<'_, Arc<HistoryManager>>,
     file_name: String,
 ) -> Result<String, String> {
+    // History files are plain names in the recordings directory. Reject path
+    // separators and traversal before the path reaches the asset protocol.
+    if !is_safe_audio_file_name(&file_name) {
+        return Err("Invalid file name".to_string());
+    }
     let path = history_manager.get_audio_file_path(&file_name);
     path.to_str()
         .ok_or_else(|| "Invalid file path".to_string())
@@ -177,4 +192,24 @@ pub async fn update_recording_retention_period(
         .map_err(|e| e.to_string())?;
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_safe_audio_file_name;
+
+    #[test]
+    fn audio_file_names_cannot_escape_the_recordings_directory() {
+        assert!(is_safe_audio_file_name("recording-123.webm"));
+        assert!(is_safe_audio_file_name("my recording (1).wav"));
+        assert!(!is_safe_audio_file_name(""));
+        assert!(!is_safe_audio_file_name("."));
+        assert!(!is_safe_audio_file_name(".."));
+        assert!(!is_safe_audio_file_name("../settings.json"));
+        assert!(!is_safe_audio_file_name(r"..\settings.json"));
+        assert!(!is_safe_audio_file_name("C:/secret.wav"));
+        assert!(!is_safe_audio_file_name("a/b.webm"));
+        assert!(!is_safe_audio_file_name("bad\nname.wav"));
+        assert!(!is_safe_audio_file_name("nul\0.wav"));
+    }
 }

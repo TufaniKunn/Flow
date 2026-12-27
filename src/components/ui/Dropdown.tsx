@@ -89,7 +89,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
       <button
         type="button"
         ref={triggerRef}
-        className={`px-3 py-1.5 text-sm font-semibold bg-field border border-line-strong rounded-full min-w-[200px] w-full text-start grid grid-cols-[1fr_auto] gap-2 items-center transition-all duration-200 ${
+        className={`a-press px-3 py-1.5 text-sm font-semibold bg-field border border-line-strong rounded-full min-w-[200px] w-full text-start grid grid-cols-[1fr_auto] gap-2 items-center transition-[background-color,border-color,color] duration-200 ${
           disabled
             ? "opacity-50 cursor-not-allowed"
             : `${hover} cursor-pointer ${tone === "neutral" ? "hover:border-ink-3" : "hover:border-hover-border"}`
@@ -115,7 +115,7 @@ export const Dropdown: React.FC<DropdownProps> = ({
       </button>
       {isOpen && !disabled && (
         <div
-          className={`absolute ${placement === "above" ? "bottom-full mb-1.5" : "top-full mt-1.5"} bento-card rounded-[16px] z-50 max-h-60 overflow-y-auto p-1.5 ${
+          className={`a-menu-in ${placement === "above" ? "a-menu-up bottom-full mb-1.5" : "top-full mt-1.5"} absolute bento-card rounded-[16px] z-50 max-h-60 overflow-y-auto p-1.5 ${
             menuClassName ?? "left-0 right-0"
           }`}
         >

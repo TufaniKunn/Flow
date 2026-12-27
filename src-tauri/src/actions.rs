@@ -123,6 +123,7 @@ impl Drop for FinishGuard {
         // WAV copy, engine scratch); hand the cached pages back to the OS so
         // they don't sit in malloc arenas until they get swapped out (#1792).
         crate::memory::trim_freed_memory();
+        crate::memory::trim_working_set_if_idle(&self.0);
     }
 }
 
@@ -723,6 +724,16 @@ fn store_pending_fallback(app: &AppHandle, pending: PendingFallback) {
     }
 }
 
+/// The pending fallback's transcript and error, for a newly created overlay.
+pub fn pending_fallback_payload(app: &AppHandle) -> Option<(String, String)> {
+    app.try_state::<FallbackState>().and_then(|state| {
+        state.0.lock().ok().and_then(|slot| {
+            slot.as_ref()
+                .map(|pending| (pending.transcript.clone(), pending.error.clone()))
+        })
+    })
+}
+
 /// Drop any pending fallback (used when a new recording starts or the user cancels).
 pub fn discard_pending_fallback(app: &AppHandle) -> bool {
     take_pending_fallback(app).is_some()
@@ -1093,15 +1104,41 @@ impl ShortcutAction for TranscribeAction {
                     tm.cancel_stream();
                     finish_without_text(&ah, input_silent, 0, stop_time);
                 } else {
-                    // Save WAV concurrently with transcription
+                    // Save the WAV. Long recordings write it before
+                    // transcription so the PCM buffer is not held twice (a
+                    // 10-minute take is ~38 MB per copy); short ones keep the
+                    // concurrent save for lower stop-to-text latency.
+                    const CONCURRENT_WAV_MAX_SAMPLES: usize = 2 * 60 * 16_000;
                     let sample_count = samples.len();
                     let file_name = format!("handy-{}.wav", chrono::Utc::now().timestamp());
                     let wav_path = hm.recordings_dir().join(&file_name);
                     let wav_path_for_verify = wav_path.clone();
-                    let samples_for_wav = samples.clone();
-                    let wav_handle = tauri::async_runtime::spawn_blocking(move || {
-                        crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
-                    });
+                    let (wav_handle, wav_saved_now) = if sample_count > CONCURRENT_WAV_MAX_SAMPLES {
+                        match crate::audio_toolkit::save_wav_file(&wav_path, &samples) {
+                            Ok(()) => {
+                                match crate::audio_toolkit::verify_wav_file(
+                                    &wav_path_for_verify,
+                                    sample_count,
+                                ) {
+                                    Ok(()) => (None, Some(true)),
+                                    Err(e) => {
+                                        error!("WAV verification failed: {}", e);
+                                        (None, Some(false))
+                                    }
+                                }
+                            }
+                            Err(e) => {
+                                error!("Failed to save WAV file: {}", e);
+                                (None, Some(false))
+                            }
+                        }
+                    } else {
+                        let samples_for_wav = samples.clone();
+                        let handle = tauri::async_runtime::spawn_blocking(move || {
+                            crate::audio_toolkit::save_wav_file(&wav_path, &samples_for_wav)
+                        });
+                        (Some(handle), None)
+                    };
 
                     // Transcribe concurrently with WAV save: the live decode's
                     // result when it has one (all audio was already fed to it),
@@ -1111,27 +1148,33 @@ impl ShortcutAction for TranscribeAction {
                     let transcription_result = tm.transcribe_recording(samples);
 
                     // Await WAV save and verify
-                    let wav_saved = match wav_handle.await {
-                        Ok(Ok(())) => {
-                            match crate::audio_toolkit::verify_wav_file(
-                                &wav_path_for_verify,
-                                sample_count,
-                            ) {
-                                Ok(()) => true,
-                                Err(e) => {
-                                    error!("WAV verification failed: {}", e);
-                                    false
+                    let wav_saved = if let Some(saved) = wav_saved_now {
+                        saved
+                    } else if let Some(wav_handle) = wav_handle {
+                        match wav_handle.await {
+                            Ok(Ok(())) => {
+                                match crate::audio_toolkit::verify_wav_file(
+                                    &wav_path_for_verify,
+                                    sample_count,
+                                ) {
+                                    Ok(()) => true,
+                                    Err(e) => {
+                                        error!("WAV verification failed: {}", e);
+                                        false
+                                    }
                                 }
                             }
+                            Ok(Err(e)) => {
+                                error!("Failed to save WAV file: {}", e);
+                                false
+                            }
+                            Err(e) => {
+                                error!("WAV save task panicked: {}", e);
+                                false
+                            }
                         }
-                        Ok(Err(e)) => {
-                            error!("Failed to save WAV file: {}", e);
-                            false
-                        }
-                        Err(e) => {
-                            error!("WAV save task panicked: {}", e);
-                            false
-                        }
+                    } else {
+                        false
                     };
 
                     if rm.was_cancelled_since(cancel_generation) {

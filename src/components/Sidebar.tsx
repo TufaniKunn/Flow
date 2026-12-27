@@ -164,16 +164,17 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 aria-label={label}
                 aria-current={isActive ? "page" : undefined}
                 onClick={() => onSectionChange(section.id)}
-                className={`flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+                className={`a-press flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
                   isActive
                     ? "bg-rail-active text-rail-active-fg"
                     : "text-rail-icon hover:bg-rail-hover hover:text-text"
                 }`}
               >
                 <Icon
+                  key={isActive ? "active" : "idle"}
                   width={19}
                   height={19}
-                  className="shrink-0"
+                  className={`shrink-0 ${isActive ? "a-pop" : ""}`}
                   strokeWidth={isActive ? 2.2 : 1.9}
                 />
               </button>
@@ -188,9 +189,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             aria-label={themeLabel}
             onClick={cycleTheme}
-            className="flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full text-rail-icon transition-colors duration-200 hover:bg-rail-hover hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            className="a-press flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full text-rail-icon transition-colors duration-200 hover:bg-rail-hover hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
-            <ThemeIcon width={18} height={18} strokeWidth={1.9} />
+            <ThemeIcon
+              key={theme}
+              width={18}
+              height={18}
+              strokeWidth={1.9}
+              className="a-pop"
+            />
           </button>
         </Tooltip>
         <Tooltip text={t("flow.utility.updates")} placement="right">
@@ -198,7 +205,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             aria-label={t("flow.utility.updates")}
             onClick={checkUpdates}
-            className="flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full text-rail-icon transition-colors duration-200 hover:bg-rail-hover hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            className="a-press flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full text-rail-icon transition-colors duration-200 hover:bg-rail-hover hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
             <RefreshCw width={18} height={18} strokeWidth={1.9} />
           </button>
@@ -208,7 +215,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             aria-label={t("flow.utility.help")}
             onClick={openHelp}
-            className="flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full text-rail-icon transition-colors duration-200 hover:bg-rail-hover hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            className="a-press flex h-[40px] w-[40px] cursor-pointer items-center justify-center rounded-full text-rail-icon transition-colors duration-200 hover:bg-rail-hover hover:text-text focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
           >
             <CircleHelp width={18} height={18} strokeWidth={1.9} />
           </button>

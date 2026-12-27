@@ -1,7 +1,6 @@
 use crate::managers::model::{ModelInfo, ModelManager, RetiredModel, LANGUAGE_DETECTOR_ID};
 use crate::managers::transcription::{ModelStateEvent, TranscriptionManager};
-use crate::notices::{self, NoticeSource};
-use crate::settings::{get_settings, write_settings, ModelUnloadTimeout};
+use crate::settings::{get_settings, write_settings};
 use log::error;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -169,49 +168,32 @@ pub fn switch_active_model(app: &AppHandle, model_id: &str) -> Result<(), String
         return Err(format!("Model not downloaded: {}", model_id));
     }
 
-    let settings = get_settings(app);
-    let unload_timeout = settings.model_unload_timeout;
-    let old_model = settings.selected_model.clone();
-
-    // Persist the new selection early so the frontend sees the correct model
-    // when it reacts to events emitted by load_model.
-    let mut settings = settings;
+    let mut settings = get_settings(app);
     settings.selected_model = model_id.to_string();
-
     write_settings(app, settings);
 
-    // Skip eager loading if unload is set to "Immediately" — the model
-    // will be loaded on-demand during the next transcription.
-    if unload_timeout == ModelUnloadTimeout::Immediately {
-        // Notify frontend — load_model won't be called so no events
-        // would otherwise be emitted.
-        let _ = app.emit(
-            "model-state-changed",
-            ModelStateEvent {
-                event_type: "selection_changed".to_string(),
-                model_id: Some(model_id.to_string()),
-                model_name: Some(model_info.name.clone()),
-                error: None,
-            },
-        );
-        log::info!(
-            "Model selection changed to {} (not loading — unload set to Immediately).",
-            model_id
-        );
-        return Ok(());
+    // Keep model weights lazy: selecting a model only records the choice. The
+    // next recording loads it. Unload a different model now so it does not stay
+    // resident while the user is idle.
+    if transcription_manager.is_model_loaded()
+        && transcription_manager.get_current_model().as_deref() != Some(model_id)
+    {
+        transcription_manager.request_unload();
     }
 
-    // Load the model. On failure, revert the persisted selection.
-    if let Err(e) = transcription_manager.load_model(model_id) {
-        notices::raise(
-            app,
-            transcription_manager.model_load_notice(model_id, &e, NoticeSource::Model),
-        );
-        let mut settings = get_settings(app);
-        settings.selected_model = old_model;
-        write_settings(app, settings);
-        return Err(e.to_string());
-    }
+    let _ = app.emit(
+        "model-state-changed",
+        ModelStateEvent {
+            event_type: "selection_changed".to_string(),
+            model_id: Some(model_id.to_string()),
+            model_name: Some(model_info.name.clone()),
+            error: None,
+        },
+    );
+    log::info!(
+        "Model selection changed to {} (loads on the next recording).",
+        model_id
+    );
 
     Ok(())
 }

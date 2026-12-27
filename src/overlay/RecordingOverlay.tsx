@@ -41,10 +41,20 @@ interface FallbackPayload {
   error: string;
 }
 
-const RecordingOverlay: React.FC = () => {
+interface RecordingOverlayProps {
+  initialState?: OverlayState;
+  initialFallback?: FallbackPayload | null;
+  initialNotice?: Notice | null;
+}
+
+const RecordingOverlay: React.FC<RecordingOverlayProps> = ({
+  initialState,
+  initialFallback = null,
+  initialNotice = null,
+}) => {
   const { t } = useTranslation();
-  const [isVisible, setIsVisible] = useState(false);
-  const [state, setState] = useState<OverlayState>("recording");
+  const [isVisible, setIsVisible] = useState(initialState !== undefined);
+  const [state, setState] = useState<OverlayState>(initialState ?? "recording");
   const [captureReady, setCaptureReady] = useState(false);
   const [modelLoading, setModelLoading] = useState(false);
   const [modelLoadSlow, setModelLoadSlow] = useState(false);
@@ -60,9 +70,11 @@ const RecordingOverlay: React.FC = () => {
   const [session, setSession] = useState(0);
   const [position, setPosition] = useState<"top" | "bottom">("bottom");
   const [overflowing, setOverflowing] = useState(false);
-  const [notice, setNotice] = useState<Notice | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(initialNotice);
   const [noticeWidth, setNoticeWidth] = useState<number>();
-  const [fallback, setFallback] = useState<FallbackPayload | null>(null);
+  const [fallback, setFallback] = useState<FallbackPayload | null>(
+    initialFallback,
+  );
   const [fallbackError, setFallbackError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState(false);
   const noticeProbeRef = useRef<HTMLSpanElement>(null);

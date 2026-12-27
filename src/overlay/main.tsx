@@ -24,8 +24,40 @@ if (import.meta.env.PROD) {
   window.addEventListener("contextmenu", (e) => e.preventDefault());
 }
 
+// The Windows overlay is built on demand and destroyed when idle. When it is
+// built, the startup script carries the state and payload to render at once.
+const VALID_STATES = new Set([
+  "recording",
+  "streaming",
+  "transcribing",
+  "processing",
+  "notice",
+  "live_notice",
+  "fallback",
+]);
+const win = window as typeof window & {
+  __FLOW_OVERLAY_STATE__?: string;
+  __FLOW_OVERLAY_FALLBACK__?: { transcript: string; error: string };
+  __FLOW_OVERLAY_NOTICE__?: import("@/bindings").Notice;
+};
+const initialState =
+  win.__FLOW_OVERLAY_STATE__ && VALID_STATES.has(win.__FLOW_OVERLAY_STATE__)
+    ? (win.__FLOW_OVERLAY_STATE__ as
+        | "recording"
+        | "streaming"
+        | "transcribing"
+        | "processing"
+        | "notice"
+        | "live_notice"
+        | "fallback")
+    : undefined;
+
 ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
   <React.StrictMode>
-    <RecordingOverlay />
+    <RecordingOverlay
+      initialState={initialState}
+      initialFallback={win.__FLOW_OVERLAY_FALLBACK__ ?? null}
+      initialNotice={win.__FLOW_OVERLAY_NOTICE__ ?? null}
+    />
   </React.StrictMode>,
 );

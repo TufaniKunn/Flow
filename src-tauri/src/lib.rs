@@ -76,6 +76,12 @@ pub static FILE_LOG_LEVEL: AtomicU8 = AtomicU8::new(log::LevelFilter::Debug as u
 /// and whenever debug mode is toggled (see `shortcut::change_debug_mode_setting`).
 pub static WEBVIEW_LOG_STREAMING: AtomicBool = AtomicBool::new(false);
 
+/// Conservative WebView2 flags: no background networking, extensions, sync,
+/// component updates or first-run/default apps. Audio capture lives in Rust
+/// (not WebView2), so these do not affect recording.
+#[cfg(target_os = "windows")]
+pub(crate) const WINDOWS_BROWSER_ARGS: &str = "--disable-background-networking --disable-component-update --disable-extensions --disable-sync --disable-default-apps --no-first-run --disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection";
+
 fn level_filter_from_u8(value: u8) -> log::LevelFilter {
     match value {
         0 => log::LevelFilter::Off,
@@ -110,31 +116,148 @@ fn build_console_filter() -> env_filter::Filter {
     builder.build()
 }
 
-fn show_main_window(app: &AppHandle) {
-    if let Some(main_window) = app.get_webview_window("main") {
-        if let Err(e) = main_window.unminimize() {
-            log::error!("Failed to unminimize webview window: {}", e);
-        }
-        if let Err(e) = main_window.show() {
-            log::error!("Failed to show webview window: {}", e);
-        }
-        if let Err(e) = main_window.set_focus() {
-            log::error!("Failed to focus webview window: {}", e);
-        }
-        #[cfg(target_os = "macos")]
-        {
-            if let Err(e) = app.set_activation_policy(tauri::ActivationPolicy::Regular) {
-                log::error!("Failed to set activation policy to Regular: {}", e);
-            }
-        }
-        return;
+/// Build the main settings window. Used at startup and when the window is
+/// recreated after close-to-tray destroyed it on Windows.
+fn build_main_window(app: &AppHandle) -> Result<tauri::WebviewWindow, tauri::Error> {
+    let mut builder =
+        tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
+            .title("Flow")
+            .inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
+            .min_inner_size(utils::MAIN_WINDOW_MIN_SIZE.0, utils::MAIN_WINDOW_MIN_SIZE.1)
+            .resizable(true)
+            .maximizable(true)
+            .maximized(true)
+            .decorations(!cfg!(target_os = "windows"))
+            .visible(false);
+
+    #[cfg(target_os = "windows")]
+    {
+        builder = builder.additional_browser_args(WINDOWS_BROWSER_ARGS);
     }
 
-    let webview_labels = app.webview_windows().keys().cloned().collect::<Vec<_>>();
-    log::error!(
-        "Main window not found. Webview labels: {:?}",
-        webview_labels
-    );
+    if let Some(data_dir) = portable::data_dir() {
+        builder = builder.data_directory(data_dir.join("webview"));
+    }
+
+    // Give the first paint catalog advice without waiting for IPC. The React
+    // hook refreshes it when spoken languages or the accelerator tier change.
+    let settings = get_settings(app);
+    let initial_languages = if settings.spoken_languages.is_empty() {
+        let system_tags = system_languages::system_languages();
+        system_languages::suggested_languages(system_tags.iter().map(String::as_str))
+    } else {
+        settings.spoken_languages
+    };
+    let initial_tier =
+        if settings.transcribe_accelerator == settings::TranscribeAcceleratorSetting::Cpu {
+            "cpu"
+        } else {
+            "accelerated"
+        };
+    builder =
+        builder.initialization_script(catalog::bootstrap_script(&initial_languages, initial_tier));
+
+    let main_window = builder.build()?;
+
+    // macOS draws the title bar inside the inner size; grow the window to fit it.
+    #[cfg(target_os = "macos")]
+    {
+        let bar = utils::measure_title_bar(&main_window);
+        if bar > 0.0 {
+            let (width, height) = utils::MAIN_WINDOW_SIZE;
+            let size = tauri::LogicalSize::new(width, height + bar);
+            let _ = main_window.set_min_size(Some(size));
+            // Leave a maximized window alone; resizing it here would undo the zoom.
+            if !main_window.is_maximized().unwrap_or(false) {
+                let _ = main_window.set_size(size);
+                let _ = main_window.center();
+            }
+        }
+    }
+
+    // Disable WebView2 browser accelerators (F5, F6, Ctrl+F, F12, ...).
+    // A settings window has no use for them, and pressing F6 while
+    // recording a shortcut was reported to turn the whole window white
+    // (cjpais/Handy#1940), likely by triggering WebView2 focus cycling.
+    // DevTools stays enabled; only the F12 accelerator is lost.
+    #[cfg(target_os = "windows")]
+    {
+        let _ = main_window.with_webview(|webview| unsafe {
+            use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+            use windows::core::Interface;
+
+            let result = webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.Settings())
+                .and_then(|settings| settings.cast::<ICoreWebView2Settings3>())
+                .and_then(|settings| settings.SetAreBrowserAcceleratorKeysEnabled(false));
+
+            if let Err(error) = result {
+                log::warn!("Failed to disable WebView2 browser accelerators: {error}");
+            }
+        });
+    }
+
+    Ok(main_window)
+}
+
+/// Unload the speech model when the main window closes, if enabled and
+/// nothing is recording or transcribing. The model reloads in the background
+/// on the next shortcut press.
+fn unload_model_for_closed_window(app: &AppHandle) {
+    let settings = get_settings(app);
+    if settings.keep_model_loaded || !settings.unload_model_on_close {
+        return;
+    }
+    let recording = app
+        .try_state::<Arc<AudioRecordingManager>>()
+        .is_some_and(|audio| audio.is_recording());
+    let transcribing = app
+        .try_state::<Arc<TranscriptionManager>>()
+        .is_some_and(|manager| manager.job_active());
+    if recording || transcribing || overlay::is_session_showing() {
+        return;
+    }
+    if let Some(manager) = app.try_state::<Arc<TranscriptionManager>>() {
+        if manager.is_model_loaded() {
+            manager.request_unload();
+            log::info!("Unloaded the speech model because the main window closed");
+        }
+    }
+}
+
+fn show_main_window(app: &AppHandle) {
+    let main_window = match app.get_webview_window("main") {
+        Some(window) => window,
+        None => match build_main_window(app) {
+            Ok(window) => {
+                #[cfg(any(target_os = "windows", target_os = "macos"))]
+                shortcut::apply_window_theme(app, get_settings(app).theme);
+                window
+            }
+            Err(e) => {
+                log::error!("Failed to recreate main window: {}", e);
+                return;
+            }
+        },
+    };
+
+    if let Err(e) = main_window.unminimize() {
+        log::error!("Failed to unminimize webview window: {}", e);
+    }
+    if let Err(e) = main_window.show() {
+        log::error!("Failed to show webview window: {}", e);
+    }
+    if let Err(e) = main_window.set_focus() {
+        log::error!("Failed to focus webview window: {}", e);
+    }
+    #[cfg(target_os = "macos")]
+    {
+        if let Err(e) = app.set_activation_policy(tauri::ActivationPolicy::Regular) {
+            log::error!("Failed to set activation policy to Regular: {}", e);
+        }
+    }
 }
 
 /// Choose the macOS activation policy the process *launches* with.
@@ -396,7 +519,10 @@ fn initialize_core_logic(app_handle: &AppHandle) {
         settings::get_settings(app_handle).autostart_enabled,
     );
 
-    // Create the recording overlay window (hidden by default)
+    // Create the recording overlay window (hidden by default). On Windows the
+    // overlay is created on demand and destroyed after it hides, so it holds no
+    // WebView2 memory while idle.
+    #[cfg(not(target_os = "windows"))]
     utils::create_recording_overlay(app_handle);
 }
 
@@ -826,6 +952,7 @@ pub fn run(cli_args: CliArgs) {
             commands::initialize_enigo,
             commands::initialize_shortcuts,
             commands::complete_onboarding,
+            commands::catalog::get_catalog_advice,
             commands::models::get_available_models,
             commands::models::get_model_info,
             commands::models::download_model,
@@ -859,6 +986,8 @@ pub fn run(cli_args: CliArgs) {
             commands::audio::set_selected_channel,
             commands::audio::change_airpods_mode_setting,
             commands::transcription::set_model_unload_timeout,
+            commands::transcription::change_keep_model_loaded_setting,
+            commands::transcription::change_unload_model_on_close_setting,
             commands::transcription::get_model_load_status,
             commands::transcription::get_language_status,
             commands::transcription::unload_model_manually,
@@ -1089,68 +1218,7 @@ pub fn run(cli_args: CliArgs) {
             // window on, so the taskbar stays visible and DPI scaling is honored.
             // The window is created hidden; maximizing before the first show means
             // it comes up at full size immediately instead of flashing small first.
-            let mut win_builder =
-                tauri::WebviewWindowBuilder::new(app, "main", tauri::WebviewUrl::App("/".into()))
-                    .title("Flow")
-                    .inner_size(utils::MAIN_WINDOW_SIZE.0, utils::MAIN_WINDOW_SIZE.1)
-                    .min_inner_size(utils::MAIN_WINDOW_MIN_SIZE.0, utils::MAIN_WINDOW_MIN_SIZE.1)
-                    .resizable(true)
-                    .maximizable(true)
-                    .maximized(!headless_mode)
-                    .decorations(!cfg!(target_os = "windows"))
-                    .visible(false);
-
-            if let Some(data_dir) = portable::data_dir() {
-                win_builder = win_builder.data_directory(data_dir.join("webview"));
-            }
-
-            // Only used on macOS (to size it) and Windows (to disable WebView2
-            // browser accelerators).
-            #[cfg_attr(
-                not(any(target_os = "macos", target_os = "windows")),
-                allow(unused_variables)
-            )]
-            let main_window = win_builder.build()?;
-
-            // macOS draws the title bar inside the inner size; grow the window to fit it.
-            #[cfg(target_os = "macos")]
-            {
-                let bar = utils::measure_title_bar(&main_window);
-                if bar > 0.0 {
-                    let (width, height) = utils::MAIN_WINDOW_SIZE;
-                    let size = tauri::LogicalSize::new(width, height + bar);
-                    let _ = main_window.set_min_size(Some(size));
-                    // Leave a maximized window alone; resizing it here would undo the zoom.
-                    if !main_window.is_maximized().unwrap_or(false) {
-                        let _ = main_window.set_size(size);
-                        let _ = main_window.center();
-                    }
-                }
-            }
-
-            // Disable WebView2 browser accelerators (F5, F6, Ctrl+F, F12, ...).
-            // A settings window has no use for them, and pressing F6 while
-            // recording a shortcut was reported to turn the whole window white
-            // (cjpais/Handy#1940), likely by triggering WebView2 focus cycling.
-            // DevTools stays enabled; only the F12 accelerator is lost.
-            #[cfg(target_os = "windows")]
-            {
-                let _ = main_window.with_webview(|webview| unsafe {
-                    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
-                    use windows::core::Interface;
-
-                    let result = webview
-                        .controller()
-                        .CoreWebView2()
-                        .and_then(|core| core.Settings())
-                        .and_then(|settings| settings.cast::<ICoreWebView2Settings3>())
-                        .and_then(|settings| settings.SetAreBrowserAcceleratorKeysEnabled(false));
-
-                    if let Err(error) = result {
-                        log::warn!("Failed to disable WebView2 browser accelerators: {error}");
-                    }
-                });
-            }
+            let _main_window = build_main_window(app.handle())?;
 
             let mut settings = get_settings(app.handle());
 
@@ -1181,6 +1249,29 @@ pub fn run(cli_args: CliArgs) {
             app.manage(TranscriptionCoordinator::new(app_handle.clone()));
 
             initialize_core_logic(&app_handle);
+
+            // Only history recordings may be served through the asset protocol.
+            if let Some(history_manager) = app_handle.try_state::<Arc<HistoryManager>>() {
+                if let Err(error) = app_handle
+                    .asset_protocol_scope()
+                    .allow_directory(history_manager.recordings_dir(), true)
+                {
+                    log::warn!("Could not allow recordings directory in asset scope: {error}");
+                }
+            }
+
+            // Windows: periodically release unused working-set pages while the
+            // main window is hidden or minimized and nothing is running.
+            #[cfg(target_os = "windows")]
+            {
+                let trim_handle = app_handle.clone();
+                let _ = std::thread::Builder::new()
+                    .name("idle-trim".into())
+                    .spawn(move || loop {
+                        std::thread::sleep(std::time::Duration::from_secs(60));
+                        memory::trim_working_set_if_idle(&trim_handle);
+                    });
+            }
 
             // Secure Input monitor (macOS): detects stuck secure input that
             // silently blocks keyed shortcuts, warns the user, and activates
@@ -1243,7 +1334,30 @@ pub fn run(cli_args: CliArgs) {
                 }
 
                 api.prevent_close();
+
+                // Windows with the tray on: destroy the main WebView2 window on
+                // close-to-tray so its renderer and JS heap are released. The
+                // tray, global shortcuts and overlay stay alive; the window is
+                // recreated when the user opens it again.
+                #[cfg(target_os = "windows")]
+                if tray_enabled && window.label() == "main" {
+                    let app = window.app_handle().clone();
+                    if let Some(main) = app.get_webview_window("main") {
+                        if let Err(e) = main.destroy() {
+                            log::error!(
+                                "Failed to destroy main window on close-to-tray: {}; hiding it instead",
+                                e
+                            );
+                            let _ = main.hide();
+                        }
+                    }
+                    unload_model_for_closed_window(&app);
+                    memory::trim_working_set_if_idle(&app);
+                    return;
+                }
+
                 let _res = window.hide();
+                unload_model_for_closed_window(window.app_handle());
 
                 // macOS: menu bar only (tray on) or stay in the Dock (tray off).
                 #[cfg(target_os = "macos")]
@@ -1274,6 +1388,15 @@ pub fn run(cli_args: CliArgs) {
     // `app` is only used by the macOS arm.
     #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
     app.run(|app, event| match &event {
+        tauri::RunEvent::ExitRequested { api, code, .. } => {
+            // Closing the main window on Windows destroys it to free WebView2
+            // memory, which leaves no open windows. With the tray on, keep
+            // Flow alive so the tray, shortcuts and overlay still work.
+            // Explicit quits (tray Quit, tray off) pass an exit code.
+            if code.is_none() && tray::tray_enabled_for(app) {
+                api.prevent_exit();
+            }
+        }
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Reopen { .. } => {
             // Fired when the already-running bundle is launched again from

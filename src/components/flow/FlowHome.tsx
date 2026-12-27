@@ -211,7 +211,7 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
           >
             <span
               className={`h-2 w-2 rounded-full ${
-                recording ? "animate-pulse bg-logo-primary" : "bg-moss"
+                recording ? "a-loop a-status-dot bg-logo-primary" : "bg-moss"
               }`}
             />
             {heroStatusText}
@@ -238,7 +238,7 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
                 type="button"
                 aria-pressed={active}
                 onClick={() => updateSetting("active_format_id", format.id)}
-                className={`cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-200 ${
+                className={`a-press cursor-pointer rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-200 ${
                   active
                     ? "bg-pill-active text-pill-active-fg shadow-pill"
                     : "bg-pill-soft text-pill-idle-fg hover:bg-pill-hover hover:text-pill-hover-fg"
@@ -260,7 +260,7 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
       </div>
 
       {/* Bento grid */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="a-stagger grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Hero recording card */}
         <section className="bento-hero relative flex min-h-[280px] flex-col justify-between overflow-hidden p-6 sm:p-7 lg:col-span-8">
           <div
@@ -300,14 +300,9 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
               </p>
             </div>
             <div
-              className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/12 text-white backdrop-blur-sm transition-all duration-300 ${
-                recording ? "scale-105" : ""
+              className={`flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-white/25 bg-white/12 text-white backdrop-blur-sm transition-[transform,background-color,color] duration-300 ${
+                recording ? "a-hero-recording scale-105" : ""
               }`}
-              style={
-                recording
-                  ? { animation: "flow-pulse-ring 1.6s ease-out infinite" }
-                  : undefined
-              }
             >
               {recording ? (
                 <Waves className="h-7 w-7" />
@@ -392,7 +387,7 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
         <button
           type="button"
           onClick={() => onNavigate("models")}
-          className={`bento-card group cursor-pointer p-5 text-left transition-transform duration-200 hover:-translate-y-0.5 ${
+          className={`bento-card a-lift group cursor-pointer p-5 text-left ${
             showSetup ? "lg:col-span-4" : "lg:col-span-6"
           }`}
         >
@@ -450,7 +445,7 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
         <button
           type="button"
           onClick={() => onNavigate("shortcuts")}
-          className={`bento-card group cursor-pointer p-5 text-left transition-transform duration-200 hover:-translate-y-0.5 ${
+          className={`bento-card a-lift group cursor-pointer p-5 text-left ${
             showSetup ? "lg:col-span-4" : "lg:col-span-6"
           }`}
         >
@@ -502,7 +497,7 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
             <button
               type="button"
               onClick={() => onNavigate("models")}
-              className="mt-4 inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full border border-pill-active bg-pill-active px-4 py-2 text-xs font-semibold text-pill-active-fg transition-opacity duration-200 hover:opacity-90"
+              className="a-press mt-4 inline-flex w-fit cursor-pointer items-center gap-1.5 rounded-full border border-pill-active bg-pill-active px-4 py-2 text-xs font-semibold text-pill-active-fg transition-opacity duration-200 hover:opacity-90"
             >
               {t("flow.home.configureAi")}
               <ArrowRight className="h-3.5 w-3.5" />
@@ -544,14 +539,14 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
               </p>
             </div>
           ) : (
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+            <div className="a-stagger mt-4 grid gap-3 sm:grid-cols-3">
               {recent.map((entry) => {
                 const text =
                   entry.post_processed_text?.trim() || entry.transcription_text;
                 return (
                   <div
                     key={entry.id}
-                    className="group relative flex flex-col rounded-[16px] border border-line bg-wash/30 p-3.5 transition-colors duration-200 hover:border-card-hover-border hover:bg-wash/60"
+                    className="a-lift group relative flex flex-col rounded-[16px] border border-line bg-wash/30 p-3.5 hover:border-card-hover-border hover:bg-wash/60"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <p className="truncate text-[11px] font-semibold uppercase tracking-wide text-ink-3">
@@ -562,10 +557,13 @@ export const FlowHome: React.FC<FlowHomeProps> = ({ onNavigate }) => {
                         onClick={() => handleCopy(entry)}
                         aria-label={t("flow.home.copyText")}
                         title={t("flow.home.copyText")}
-                        className="flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-card hover:text-text"
+                        className="a-press flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-full text-ink-3 transition-colors hover:bg-card hover:text-text"
                       >
                         {copiedId === entry.id ? (
-                          <Check className="h-3.5 w-3.5 text-moss" />
+                          <Check
+                            key="copied"
+                            className="a-pop h-3.5 w-3.5 text-moss"
+                          />
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}

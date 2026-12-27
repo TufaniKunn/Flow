@@ -472,6 +472,14 @@ pub struct AppSettings {
     pub custom_words: Vec<String>,
     #[serde(default)]
     pub model_unload_timeout: ModelUnloadTimeout,
+    /// Keep the speech model loaded in memory, so the next recording starts
+    /// without a model load delay. Off by default to save RAM.
+    #[serde(default)]
+    pub keep_model_loaded: bool,
+    /// Unload the speech model when the main window closes to the tray, so an
+    /// idle Flow uses less memory. Ignored while `keep_model_loaded` is on.
+    #[serde(default = "default_unload_model_on_close")]
+    pub unload_model_on_close: bool,
     #[serde(default = "default_word_correction_threshold")]
     pub word_correction_threshold: f64,
     #[serde(default = "default_history_limit")]
@@ -777,6 +785,10 @@ fn default_app_language() -> String {
 }
 
 fn default_show_tray_icon() -> bool {
+    true
+}
+
+fn default_unload_model_on_close() -> bool {
     true
 }
 
@@ -1166,6 +1178,8 @@ pub fn get_default_settings() -> AppSettings {
         log_level: default_log_level(),
         custom_words: Vec::new(),
         model_unload_timeout: ModelUnloadTimeout::default(),
+        keep_model_loaded: false,
+        unload_model_on_close: default_unload_model_on_close(),
         word_correction_threshold: default_word_correction_threshold(),
         history_limit: default_history_limit(),
         recording_retention_period: default_recording_retention_period(),

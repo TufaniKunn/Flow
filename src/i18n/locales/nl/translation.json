@@ -1144,7 +1144,10 @@
       "correctionAdvancedDesc": "Rewrite naturally and clearly while preserving your meaning.",
       "correctionHint": "AI correction uses the provider and model selected in AI Models.",
       "preserveMeaning": "Preserve My Meaning",
-      "preserveMeaningDesc": "Never invent details or change your intent. Keep unclear words as spoken."
+      "preserveMeaningDesc": "Never invent details or change your intent. Keep unclear words as spoken.",
+      "duplicated": "Format duplicated.",
+      "exported": "Formats exported to your Downloads folder.",
+      "imported": "Formats imported."
     },
     "dictionary": {
       "title": "Dictionary",
@@ -1208,7 +1211,11 @@
       "accentSlate": "Slate",
       "privacyTitle": "Privacy and data",
       "privacyNote": "Flow never records or uploads audio on its own. Audio is transcribed locally. When an AI provider is configured, only the transcript text is sent to that provider to format your output.",
-      "aiTitle": "AI and formatting"
+      "aiTitle": "AI and formatting",
+      "keepModelLoadedTitle": "Keep Model Ready",
+      "keepModelLoadedDesc": "Keep the speech model in memory so the next recording starts without a loading delay. Uses more memory while Flow is idle.",
+      "unloadOnCloseTitle": "Save Memory When Closed",
+      "unloadOnCloseDesc": "Unload the speech model from memory when the window is closed to the tray. Flow stays ready for shortcuts and reloads the model on the next press."
     },
     "utility": {
       "searchPlaceholder": "Search transcriptions...",

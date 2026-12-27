@@ -39,6 +39,20 @@ import { deleteRetiredModel } from "@/lib/models/retired";
 import { NoticePanel } from "@/components/notices/NoticePanel";
 import { getLanguageDirection, initializeRTL } from "@/lib/utils/rtl";
 
+const SECTION_STORAGE_KEY = "flow:last-section";
+
+function readStoredSection(): SidebarSection {
+  try {
+    const stored = localStorage.getItem(SECTION_STORAGE_KEY);
+    if (stored && stored in SECTIONS_CONFIG) {
+      return stored as SidebarSection;
+    }
+  } catch {
+    // localStorage can be unavailable; fall back to Home.
+  }
+  return "home";
+}
+
 // flow is first-run onboarding; the rest are single screens for returning users.
 type OnboardingStep =
   | "flow"
@@ -91,7 +105,8 @@ function App() {
   // Set when a returning user's selected model is a retired (ONNX) model that
   // is still on disk: they must update it before the app can transcribe.
   const [migrationModelId, setMigrationModelId] = useState<string | null>(null);
-  const [currentSection, setCurrentSection] = useState<SidebarSection>("home");
+  const [currentSection, setCurrentSection] =
+    useState<SidebarSection>(readStoredSection);
   const showHistory = useCallback(() => setCurrentSection("history"), []);
   const { settings, updateSetting } = useSettings();
   const direction = getLanguageDirection(i18n.language);
@@ -111,6 +126,22 @@ function App() {
   useEffect(() => {
     checkOnboardingStatus();
   }, []);
+
+  // Reopen on the page the user last viewed, including after the window is
+  // rebuilt from the tray on Windows.
+  useEffect(() => {
+    try {
+      localStorage.setItem(SECTION_STORAGE_KEY, currentSection);
+    } catch {
+      // Ignore unavailable storage.
+    }
+  }, [currentSection]);
+
+  useEffect(() => {
+    if (settings && currentSection === "debug" && !settings.debug_mode) {
+      setCurrentSection("home");
+    }
+  }, [settings, currentSection]);
 
   // Initialize RTL direction when language changes
   useEffect(() => {
@@ -354,7 +385,8 @@ function App() {
               >
                 <SecureInputWarning />
                 <div
-                  className={`flex w-full flex-col items-center ${
+                  key={currentSection}
+                  className={`flow-view-enter flex w-full flex-col items-center ${
                     currentSection === "models"
                       ? "min-h-0 flex-1 h-full items-stretch"
                       : ""

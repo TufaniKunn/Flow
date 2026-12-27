@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type } from "@tauri-apps/plugin-os";
 import { Check } from "lucide-react";
@@ -19,6 +19,8 @@ import {
   HistoryLimit,
   RecordingRetentionPeriodSelector,
   ModelUnloadTimeoutSetting,
+  KeepModelLoaded,
+  UnloadModelOnClose,
   ThemeSelector,
   AppLanguageSelector,
   AdvancedSettings,
@@ -53,6 +55,62 @@ export const FlowSettings: React.FC = () => {
   const { settings, updateSetting, audioFeedbackEnabled, getSetting } =
     useSettings();
   const [tab, setTab] = useState<SettingsTab>("appearance");
+  const tabBarRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef<
+    Partial<Record<SettingsTab, HTMLButtonElement | null>>
+  >({});
+  const [indicator, setIndicator] = useState({
+    x: 0,
+    y: 0,
+    width: 0,
+    height: 0,
+    ready: false,
+  });
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const bar = tabBarRef.current;
+      const active = tabRefs.current[tab];
+      if (!bar || !active) return;
+      setIndicator({
+        x: active.offsetLeft,
+        y: active.offsetTop,
+        width: active.offsetWidth,
+        height: active.offsetHeight,
+        ready: true,
+      });
+    };
+    measure();
+    const bar = tabBarRef.current;
+    if (!bar) return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, [tab]);
+
+  // Re-measure once web fonts arrive, so the pill lines up with the labels.
+  useEffect(() => {
+    let cancelled = false;
+    const remeasure = () => {
+      if (cancelled) return;
+      const active = tabRefs.current[tab];
+      if (!active) return;
+      setIndicator((prev) => ({
+        ...prev,
+        x: active.offsetLeft,
+        y: active.offsetTop,
+        width: active.offsetWidth,
+        height: active.offsetHeight,
+        ready: true,
+      }));
+    };
+    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+    fonts?.ready?.then(remeasure);
+    return () => {
+      cancelled = true;
+    };
+  }, [tab]);
+
   const isLinux = type() === "linux";
   const speaksChinese =
     (getSetting("spoken_languages") ?? []).some(isChinese) ||
@@ -83,15 +141,33 @@ export const FlowSettings: React.FC = () => {
         title={t("flow.settings.title")}
       />
 
-      <div className="bento-card inline-flex flex-wrap gap-1 rounded-full p-1.5">
+      <div
+        ref={tabBarRef}
+        className="bento-card relative inline-flex flex-wrap gap-1 rounded-full p-1.5"
+      >
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute start-0 top-0 z-0 rounded-full bg-pill-active shadow-pill"
+          style={{
+            width: indicator.width,
+            height: indicator.height,
+            opacity: indicator.ready ? 1 : 0,
+            transform: `translate3d(${indicator.x}px, ${indicator.y}px, 0)`,
+            transition:
+              "transform var(--a-dur-4) var(--a-ease-spring), width var(--a-dur-3) var(--a-ease-out), height var(--a-dur-3) var(--a-ease-out), opacity var(--a-dur-2) var(--a-ease-out)",
+          }}
+        />
         {TABS.map((item) => (
           <button
             key={item.id}
+            ref={(el) => {
+              tabRefs.current[item.id] = el;
+            }}
             type="button"
             onClick={() => setTab(item.id)}
-            className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
+            className={`a-press relative z-10 rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring ${
               tab === item.id
-                ? "bg-pill-active text-pill-active-fg shadow-pill"
+                ? "text-pill-active-fg"
                 : "bg-pill-idle text-pill-idle-fg hover:bg-pill-hover hover:text-pill-hover-fg"
             }`}
           >
@@ -101,7 +177,7 @@ export const FlowSettings: React.FC = () => {
       </div>
 
       {tab === "appearance" && (
-        <div className="space-y-6">
+        <div key="appearance" className="flow-tab-panel-enter space-y-6">
           <SettingsGroup>
             <ThemeSelector descriptionMode="tooltip" grouped={true} />
             <AppLanguageSelector descriptionMode="tooltip" grouped={true} />
@@ -125,7 +201,7 @@ export const FlowSettings: React.FC = () => {
                         applyAccent(color.key);
                         updateSetting("accent_color", color.key);
                       }}
-                      className={`accent-swatch flex h-8 w-8 items-center justify-center rounded-full border-2 transition-transform cursor-pointer hover:scale-105 ${
+                      className={`a-press accent-swatch flex h-8 w-8 items-center justify-center rounded-full border-2 transition-transform cursor-pointer hover:scale-105 ${
                         selected
                           ? "border-text scale-105"
                           : "border-transparent"
@@ -150,7 +226,7 @@ export const FlowSettings: React.FC = () => {
       )}
 
       {tab === "audio" && (
-        <div className="space-y-6">
+        <div key="audio" className="flow-tab-panel-enter space-y-6">
           <SettingsGroup title={t("settings.sound.title")}>
             <MicrophoneSelector descriptionMode="tooltip" grouped={true} />
             <ChannelSelector descriptionMode="tooltip" grouped={true} />
@@ -174,7 +250,7 @@ export const FlowSettings: React.FC = () => {
       )}
 
       {tab === "ai" && (
-        <div className="space-y-6">
+        <div key="ai" className="flow-tab-panel-enter space-y-6">
           <SettingsGroup title={t("flow.settings.aiTitle")}>
             <PostProcessingToggle descriptionMode="tooltip" grouped={true} />
           </SettingsGroup>
@@ -183,7 +259,7 @@ export const FlowSettings: React.FC = () => {
       )}
 
       {tab === "privacy" && (
-        <div className="space-y-6">
+        <div key="privacy" className="flow-tab-panel-enter space-y-6">
           <div className="bento-card-soft p-4">
             <h2 className="text-sm font-semibold text-text">
               {t("flow.settings.privacyTitle")}
@@ -203,8 +279,10 @@ export const FlowSettings: React.FC = () => {
       )}
 
       {tab === "performance" && (
-        <div className="space-y-6">
+        <div key="performance" className="flow-tab-panel-enter space-y-6">
           <SettingsGroup>
+            <KeepModelLoaded descriptionMode="tooltip" grouped={true} />
+            <UnloadModelOnClose descriptionMode="tooltip" grouped={true} />
             <ModelUnloadTimeoutSetting
               descriptionMode="tooltip"
               grouped={true}
@@ -214,12 +292,16 @@ export const FlowSettings: React.FC = () => {
       )}
 
       {tab === "advanced" && (
-        <div className="space-y-6">
+        <div key="advanced" className="flow-tab-panel-enter space-y-6">
           <AdvancedSettings />
         </div>
       )}
 
-      {tab === "about" && <AboutSettings />}
+      {tab === "about" && (
+        <div key="about" className="flow-tab-panel-enter">
+          <AboutSettings />
+        </div>
+      )}
       {isLinux && null}
     </div>
   );

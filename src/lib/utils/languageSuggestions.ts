@@ -1,4 +1,4 @@
-import { languageIdentity } from "@handy-computer/models";
+import { languageIdentity } from "@/lib/models/catalogData";
 import type { ChineseScript } from "@/bindings";
 import { LANGUAGES } from "@/lib/constants/languages";
 

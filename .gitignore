@@ -45,3 +45,22 @@ result
 
 # Python bytecode (scripts/)
 __pycache__/
+
+# Cleanup safeguards (build/cache/junk)
+src-tauri/target/
+.vite/
+.cache/
+.parcel-cache/
+.turbo/
+*.tsbuildinfo
+coverage/
+.nyc_output/
+tmp/
+temp/
+Thumbs.db
+*.bak
+*.old
+*.orig
+*.dmp
+hs_err_pid*
+.vscode-test/

@@ -6,7 +6,7 @@ import { useModelStore } from "@/stores/modelStore";
 import { areModelsLocked } from "@/stores/transcriptionJobsStore";
 import { useSettings } from "@/hooks/useSettings";
 import { useModelCatalog } from "@/hooks/useModelCatalog";
-import { averageError, type Grading } from "@/lib/models/grading";
+import type { Grading } from "@/lib/models/grading";
 import { downloadStateOf } from "@/lib/models/downloadState";
 import type { TableModel } from "@/components/shared/modelTable/context";
 import {
@@ -72,7 +72,7 @@ export const useModelEntries = () => {
         return (
           1000 +
           grading.missing(e.model).length * 100 +
-          (averageError(e.model, grading.langs) ?? 99)
+          (grading.error(e.model) ?? 99)
         );
       },
     };

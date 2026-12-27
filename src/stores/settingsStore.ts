@@ -162,6 +162,10 @@ const settingUpdaters: {
     commands.changeExternalScriptPathSetting(value as string | null),
   clipboard_handling: (value) =>
     commands.changeClipboardHandlingSetting(value as string),
+  keep_model_loaded: (value) =>
+    commands.changeKeepModelLoadedSetting(value as boolean),
+  unload_model_on_close: (value) =>
+    commands.changeUnloadModelOnCloseSetting(value as boolean),
   auto_submit: (value) => commands.changeAutoSubmitSetting(value as boolean),
   auto_submit_key: (value) =>
     commands.changeAutoSubmitKeySetting(value as string),

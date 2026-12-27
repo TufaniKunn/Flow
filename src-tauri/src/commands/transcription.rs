@@ -5,7 +5,7 @@ use crate::settings::{get_settings, write_settings, ModelUnloadTimeout};
 use serde::Serialize;
 use specta::Type;
 use std::sync::Arc;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 
 #[derive(Serialize, Type)]
 pub struct ModelLoadStatus {
@@ -19,6 +19,31 @@ pub fn set_model_unload_timeout(app: AppHandle, timeout: ModelUnloadTimeout) {
     let mut settings = get_settings(&app);
     settings.model_unload_timeout = timeout;
     write_settings(&app, settings);
+}
+
+/// Keep the speech model loaded in memory. Turning this on loads the selected
+/// model now, so the next recording starts without a load delay.
+#[tauri::command]
+#[specta::specta]
+pub fn change_keep_model_loaded_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.keep_model_loaded = enabled;
+    write_settings(&app, settings);
+    if enabled {
+        let transcription_manager = app.state::<Arc<TranscriptionManager>>();
+        transcription_manager.initiate_model_load(false);
+    }
+    Ok(())
+}
+
+/// Free the speech model from memory when the main window closes to the tray.
+#[tauri::command]
+#[specta::specta]
+pub fn change_unload_model_on_close_setting(app: AppHandle, enabled: bool) -> Result<(), String> {
+    let mut settings = get_settings(&app);
+    settings.unload_model_on_close = enabled;
+    write_settings(&app, settings);
+    Ok(())
 }
 
 /// The language transcription on `model_id` will use, for the picker.

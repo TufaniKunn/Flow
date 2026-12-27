@@ -2,7 +2,7 @@
  * Spoken languages from the model catalog. Codes are `languageIdentity`s,
  * one spelling per language (no/nb → nb), compared and saved as is.
  */
-import { catalog, languageIdentity } from "@handy-computer/models";
+import { LANGUAGE_COUNTS, languageIdentity } from "@/lib/models/catalogData";
 
 /** `native` is the endonym, never translated. UI names: `languageName`. */
 export interface Language {
@@ -13,23 +13,54 @@ export interface Language {
 // Intl names "nb" Norwegian Bokmål; people say Norwegian.
 const NAME_CODES: Record<string, string> = { nb: "no" };
 
-/** A language's name in the UI language ("Chinese", "Chinesisch"). */
-export const languageName = (code: string, uiLanguage: string): string => {
+const DISPLAY_NAMES = new Map<string, Intl.DisplayNames | null>();
+const displayNames = (uiLanguage: string): Intl.DisplayNames | null => {
+  const key = `${uiLanguage}\u0000en`;
+  const cached = DISPLAY_NAMES.get(key);
+  if (cached !== undefined) return cached;
   try {
     const names = new Intl.DisplayNames([uiLanguage, "en"], {
       type: "language",
     });
+    DISPLAY_NAMES.set(key, names);
+    return names;
+  } catch {
+    DISPLAY_NAMES.set(key, null);
+    return null;
+  }
+};
+
+/** A language's name in the UI language ("Chinese", "Chinesisch"). */
+export const languageName = (code: string, uiLanguage: string): string => {
+  const names = displayNames(uiLanguage);
+  if (!names) return code;
+  try {
     return names.of(NAME_CODES[code] ?? code) ?? code;
   } catch {
     return code;
   }
 };
 
+const LIST_FORMATS = new Map<string, Intl.ListFormat | null>();
+const listFormat = (uiLanguage: string): Intl.ListFormat | null => {
+  const cached = LIST_FORMATS.get(uiLanguage);
+  if (cached !== undefined) return cached;
+  try {
+    const format = new Intl.ListFormat(uiLanguage, { type: "conjunction" });
+    LIST_FORMATS.set(uiLanguage, format);
+    return format;
+  } catch {
+    LIST_FORMATS.set(uiLanguage, null);
+    return null;
+  }
+};
+
 /** Languages' names as a list in the UI language ("English and Chinese"). */
-export const languageList = (codes: string[], uiLanguage: string): string =>
-  new Intl.ListFormat(uiLanguage, { type: "conjunction" }).format(
-    codes.map((code) => languageName(code, uiLanguage)),
-  );
+export const languageList = (codes: string[], uiLanguage: string): string => {
+  const names = codes.map((code) => languageName(code, uiLanguage));
+  const format = listFormat(uiLanguage);
+  return format ? format.format(names) : names.join(", ");
+};
 
 // Scripts that capitalize a name's first letter. (Georgian has capitals but
 // doesn't start words with them.)
@@ -44,11 +75,8 @@ const endonym = (code: string): string => {
     : name;
 };
 
-// How many of the catalog's speech models hear each language.
-const SUPPORT = new Map<string, number>();
-for (const model of catalog.models.filter((m) => m.role === "asr"))
-  for (const code of new Set(model.languages.map(languageIdentity)))
-    SUPPORT.set(code, (SUPPORT.get(code) ?? 0) + 1);
+// How many of the catalog's speech models hear each language (counted in Rust).
+const SUPPORT = new Map(LANGUAGE_COUNTS.map((l) => [l.code, l.models]));
 
 const byEnglishName = (a: string, b: string) =>
   languageName(a, "en").localeCompare(languageName(b, "en"));

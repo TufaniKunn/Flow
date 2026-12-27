@@ -166,10 +166,10 @@ export const UtilityBar: React.FC<UtilityBarProps> = ({ onNavigate }) => {
           }}
           placeholder={t("flow.utility.searchPlaceholder")}
           aria-label={t("flow.utility.searchPlaceholder")}
-          className="h-9 w-full rounded-full border border-line bg-field/60 pe-3 ps-9 text-[13px] text-text placeholder:text-ink-3 outline-none transition-all duration-200 focus:border-option-line focus:bg-field-active focus:ring-2 focus:ring-focus-ring-soft"
+          className="h-9 w-full rounded-full border border-line bg-field/60 pe-3 ps-9 text-[13px] text-text placeholder:text-ink-3 outline-none transition-[border-color,background-color,box-shadow] duration-200 focus:border-option-line focus:bg-field-active focus:ring-2 focus:ring-focus-ring-soft"
         />
         {open && trimmed && (
-          <div className="bento-card absolute start-0 top-[calc(100%+8px)] z-50 w-[min(420px,calc(100vw-140px))] overflow-hidden p-1.5">
+          <div className="a-menu-in bento-card absolute start-0 top-[calc(100%+8px)] z-50 w-[min(420px,calc(100vw-140px))] overflow-hidden p-1.5">
             {searching ? (
               <div className="px-3 py-2 text-xs text-ink-3">
                 {t("common.loading")}
@@ -217,7 +217,7 @@ export const UtilityBar: React.FC<UtilityBarProps> = ({ onNavigate }) => {
                 })
               : t("flow.home.privacyLocalHint")
           }
-          className={`hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-200 sm:flex ${
+          className={`a-press hidden h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors duration-200 sm:flex ${
             cloudProcessing
               ? "border-warning/25 bg-warning-wash text-text"
               : "border-moss/25 bg-moss-wash text-text"
@@ -238,7 +238,7 @@ export const UtilityBar: React.FC<UtilityBarProps> = ({ onNavigate }) => {
         <button
           type="button"
           onClick={() => onNavigate("models")}
-          className="hidden h-9 min-w-0 max-w-[260px] cursor-pointer items-center gap-2 rounded-full border border-line bg-wash/50 px-3 text-xs text-ink-2 transition-colors duration-200 hover:bg-wash hover:text-text md:flex"
+          className="a-press hidden h-9 min-w-0 max-w-[260px] cursor-pointer items-center gap-2 rounded-full border border-line bg-wash/50 px-3 text-xs text-ink-2 transition-colors duration-200 hover:bg-wash hover:text-text md:flex"
           title={t("flow.utility.engine")}
         >
           <Sparkles

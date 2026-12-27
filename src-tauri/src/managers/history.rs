@@ -183,7 +183,105 @@ impl HistoryManager {
             }
         }
 
+        Self::ensure_search_index(conn)?;
+
         Ok(())
+    }
+
+    /// Create the full-text search table and its sync triggers when missing.
+    /// Existing rows are indexed once. If SQLite has no FTS5 (or the trigram
+    /// tokenizer), search falls back to LIKE queries.
+    fn ensure_search_index(conn: &Connection) -> Result<()> {
+        let exists: bool = conn.query_row(
+            "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = 'transcription_history_fts'",
+            [],
+            |row| row.get(0),
+        )?;
+        if exists {
+            return Ok(());
+        }
+
+        let created = conn.execute_batch(
+            "CREATE VIRTUAL TABLE transcription_history_fts USING fts5(
+                title,
+                transcription_text,
+                post_processed_text,
+                source_name,
+                content='transcription_history',
+                content_rowid='id',
+                tokenize='trigram remove_diacritics 1'
+            );
+            CREATE TRIGGER transcription_history_fts_ai AFTER INSERT ON transcription_history BEGIN
+                INSERT INTO transcription_history_fts(rowid, title, transcription_text, post_processed_text, source_name)
+                VALUES (new.id, new.title, new.transcription_text, new.post_processed_text, new.source_name);
+            END;
+            CREATE TRIGGER transcription_history_fts_ad AFTER DELETE ON transcription_history BEGIN
+                INSERT INTO transcription_history_fts(transcription_history_fts, rowid, title, transcription_text, post_processed_text, source_name)
+                VALUES ('delete', old.id, old.title, old.transcription_text, old.post_processed_text, old.source_name);
+            END;
+            CREATE TRIGGER transcription_history_fts_au AFTER UPDATE ON transcription_history BEGIN
+                INSERT INTO transcription_history_fts(transcription_history_fts, rowid, title, transcription_text, post_processed_text, source_name)
+                VALUES ('delete', old.id, old.title, old.transcription_text, old.post_processed_text, old.source_name);
+                INSERT INTO transcription_history_fts(rowid, title, transcription_text, post_processed_text, source_name)
+                VALUES (new.id, new.title, new.transcription_text, new.post_processed_text, new.source_name);
+            END;
+            INSERT INTO transcription_history_fts(transcription_history_fts) VALUES ('rebuild');",
+        );
+        match created {
+            Ok(()) => {
+                info!("Created full-text search index for transcription history");
+            }
+            Err(e) => {
+                warn!("Full-text search index unavailable, using LIKE search: {e}");
+                let _ = conn.execute_batch(
+                    "DROP TRIGGER IF EXISTS transcription_history_fts_ai;
+                     DROP TRIGGER IF EXISTS transcription_history_fts_ad;
+                     DROP TRIGGER IF EXISTS transcription_history_fts_au;
+                     DROP TABLE IF EXISTS transcription_history_fts;",
+                );
+            }
+        }
+        Ok(())
+    }
+
+    fn search_entries_with_conn(
+        conn: &Connection,
+        query: &str,
+        limit: i64,
+    ) -> Result<Vec<HistoryEntry>> {
+        let trimmed = query.trim();
+        let has_fts: bool = conn
+            .query_row(
+                "SELECT COUNT(*) > 0 FROM sqlite_master WHERE type = 'table' AND name = 'transcription_history_fts'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or(false);
+
+        // Trigram search needs at least 3 characters and a quoted phrase.
+        if has_fts && trimmed.chars().count() >= 3 {
+            let escaped = format!("\"{}\"", trimmed.replace('"', "\"\""));
+            let prepared = conn.prepare(&format!(
+                "SELECT {ENTRY_COLUMNS}\n                 FROM transcription_history\n                 WHERE id IN (\n                     SELECT rowid FROM transcription_history_fts\n                     WHERE transcription_history_fts MATCH ?1\n                 )\n                 ORDER BY id DESC\n                 LIMIT ?2"
+            ));
+            if let Ok(mut stmt) = prepared {
+                let rows = stmt
+                    .query_map(params![escaped, limit], Self::map_history_entry)
+                    .and_then(|rows| rows.collect::<rusqlite::Result<Vec<_>>>());
+                if let Ok(rows) = rows {
+                    return Ok(rows);
+                }
+            }
+        }
+
+        let pattern = format!("%{}%", trimmed);
+        let mut stmt = conn.prepare(&format!(
+            "SELECT {ENTRY_COLUMNS}\n             FROM transcription_history\n             WHERE title LIKE ?1 COLLATE NOCASE\n                OR transcription_text LIKE ?1 COLLATE NOCASE\n                OR COALESCE(post_processed_text, '') LIKE ?1 COLLATE NOCASE\n                OR COALESCE(source_name, '') LIKE ?1 COLLATE NOCASE\n             ORDER BY id DESC\n             LIMIT ?2"
+        ))?;
+        let rows = stmt
+            .query_map(params![pattern, limit], Self::map_history_entry)?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        Ok(rows)
     }
 
     fn has_column(conn: &Connection, name: &str) -> Result<bool> {
@@ -488,21 +586,7 @@ impl HistoryManager {
     pub fn search_entries(&self, query: String, limit: usize) -> Result<Vec<HistoryEntry>> {
         let conn = self.get_connection()?;
         let limit = limit.clamp(1, 200) as i64;
-        let pattern = format!("%{}%", query.trim());
-        let mut stmt = conn.prepare(&format!(
-            "SELECT {ENTRY_COLUMNS}
-             FROM transcription_history
-             WHERE title LIKE ?1 COLLATE NOCASE
-                OR transcription_text LIKE ?1 COLLATE NOCASE
-                OR COALESCE(post_processed_text, '') LIKE ?1 COLLATE NOCASE
-                OR COALESCE(source_name, '') LIKE ?1 COLLATE NOCASE
-             ORDER BY id DESC
-             LIMIT ?2"
-        ))?;
-        let rows = stmt
-            .query_map(params![pattern, limit], Self::map_history_entry)?
-            .collect::<std::result::Result<Vec<_>, _>>()?;
-        Ok(rows)
+        Self::search_entries_with_conn(&conn, &query, limit)
     }
 
     pub fn cleanup_old_entries(&self) -> Result<()> {

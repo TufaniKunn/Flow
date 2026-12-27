@@ -319,6 +319,11 @@ impl TranscriptionManager {
                     let settings = get_settings(&app_handle_cloned);
                     let timeout = settings.model_unload_timeout;
 
+                    // The user asked to keep the model ready; never auto-unload.
+                    if settings.keep_model_loaded {
+                        continue;
+                    }
+
                     // Skip Immediately — that variant is handled by
                     // maybe_unload_immediately() after each transcription.
                     // Treating it as 0s here would unload the model mid-recording.
@@ -358,6 +363,7 @@ impl TranscriptionManager {
                                             "Model unloaded due to inactivity (took {}ms)",
                                             unload_duration.as_millis()
                                         );
+                                        crate::memory::trim_working_set_if_idle(&app_handle_cloned);
                                     }
                                     Err(e) => {
                                         error!("Failed to unload idle model: {}", e);
@@ -508,7 +514,8 @@ impl TranscriptionManager {
             return;
         }
         let settings = get_settings(&self.app_handle);
-        if settings.model_unload_timeout == ModelUnloadTimeout::Immediately
+        if !settings.keep_model_loaded
+            && settings.model_unload_timeout == ModelUnloadTimeout::Immediately
             && self.is_model_loaded()
         {
             info!("Immediately unloading model after {}", context);

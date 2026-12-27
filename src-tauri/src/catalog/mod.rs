@@ -22,6 +22,9 @@ use std::collections::{BTreeSet, HashMap, HashSet};
 use once_cell::sync::Lazy;
 use serde::Deserialize;
 
+mod advisor;
+pub use advisor::*;
+
 use crate::managers::model::{default_quant_file, ModelDescriptor, ModelSource, QuantFile};
 use crate::managers::model_capabilities::{CapabilityProbe, Compatibility};
 
@@ -67,6 +70,27 @@ struct CatalogRoot {
     /// Benchmark results keyed by catalog id.
     #[serde(default)]
     results: HashMap<String, ModelResults>,
+    /// Recommendation weights and wait budgets.
+    methodology: Methodology,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Methodology {
+    dictation_seconds: f64,
+    speed_trade_error_share: f64,
+    error_offset_percent: f64,
+    instant_wait_seconds: f64,
+    worst_language_weight: f64,
+    streaming_error_discount: f64,
+    overall_max_wait_seconds: f64,
+    max_language_error_percent: f64,
+    #[allow(dead_code)]
+    note_min_error_percent: f64,
+    #[allow(dead_code)]
+    experimental_max_error_percent: f64,
+    fast_cpu_max_wait_seconds: f64,
+    accurate_max_wait_seconds: f64,
 }
 
 /// One model as written in `catalog.json`. Only the fields Handy needs are
@@ -92,6 +116,9 @@ struct CatalogModel {
     quant: String,
     /// `asr`, `langid`, `vad` or `diarize`; only `asr` models transcribe.
     role: String,
+    /// Shown by default and the only models ever recommended.
+    #[serde(default)]
+    curated: bool,
     /// Oldest transcribe.cpp release that can load these files.
     #[cfg_attr(not(test), allow(dead_code))]
     min_engine: Option<String>,
@@ -126,8 +153,12 @@ struct ModelResults {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 struct AccuracyCell {
     error: f64,
+    #[serde(default)]
+    #[allow(dead_code)]
+    ci_lower: Option<f64>,
 }
 
 #[derive(Deserialize, Default)]

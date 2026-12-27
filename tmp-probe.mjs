@@ -1,0 +1,15 @@
+import { chromium } from "playwright-core";
+const browser = await chromium.connectOverCDP("http://localhost:9222");
+const pages = browser.contexts().flatMap((c) => c.pages());
+console.log(pages.map((p) => ({ url: p.url(), title: p.title() })));
+const page = pages.find((p) => !p.url().includes("overlay"));
+console.log("viewport", await page.evaluate(() => ({ w: innerWidth, h: innerHeight, theme: document.documentElement.dataset.theme ?? "system", classes: document.body.firstElementChild?.className, rootChildren: Array.from(document.getElementById("root")?.children ?? []).map((e) => e.tagName + "." + e.className) })));
+console.log("sidebar", await page.evaluate(() => Array.from(document.querySelectorAll("aside button")).map((b) => ({ label: b.getAttribute("aria-label"), text: b.textContent.trim(), cls: b.className.slice(0, 60) }))));
+console.log("top structure", await page.evaluate(() => Array.from(document.querySelectorAll("body *")).slice(0, 12).map((e) => e.tagName + "." + (e.className || "").toString().slice(0, 80))));
+await page.locator('aside button[aria-label="AI Models"]').click();
+await page.waitForTimeout(1200);
+console.log("models buttons", await page.evaluate(() => Array.from(document.querySelectorAll("main button, [class*=max-w] button")).slice(0, 30).map((b) => ({ text: b.textContent.trim().slice(0, 50), aria: b.getAttribute("aria-label"), role: b.getAttribute("role"), cls: b.className.slice(0, 60) }))));
+console.log("models h1", await page.locator("h1").allInnerTexts());
+console.log("tabs?", await page.evaluate(() => Array.from(document.querySelectorAll("button")).filter((b) => /Models|Writing/.test(b.textContent || "")).slice(0, 12).map((b) => ({ text: b.textContent.trim().slice(0, 60), aria: b.getAttribute("aria-label"), cls: b.className.slice(0, 100) }))));
+console.log("selects", await page.locator(".app-select__control").count(), await page.locator("button").filter({ hasText: /Writing/ }).count());
+await browser.close();

@@ -1,11 +1,48 @@
 import catalog from "../src-tauri/src/catalog/catalog.json";
-import { LANGUAGES, supportsLanguage } from "../src/lib/constants/languages.ts";
 
 interface CatalogModel {
   name: string;
   role: string;
   languages?: string[];
 }
+
+// The app gets this from the Rust-injected bootstrap. In Bun there is no
+// window, so build the same language counts from the catalog JSON.
+const transcriptionModels = (catalog.models as CatalogModel[]).filter(
+  (model) => model.role === "asr",
+);
+const aliases: Record<string, string> = {
+  tl: "fil",
+  no: "nb",
+  iw: "he",
+  jw: "jv",
+};
+const identity = (language: string) => {
+  const base = language.trim().toLowerCase().split("-", 1)[0] ?? "";
+  return aliases[base] ?? base;
+};
+const counts = new Map<string, number>();
+for (const model of transcriptionModels) {
+  for (const code of new Set((model.languages ?? []).map(identity))) {
+    counts.set(code, (counts.get(code) ?? 0) + 1);
+  }
+}
+(globalThis as { __FLOW_CATALOG__?: unknown }).__FLOW_CATALOG__ = {
+  models: transcriptionModels,
+  languages: [...counts].map(([code, models]) => ({ code, models })),
+  weakLanguages: [],
+  languageDetector: null,
+  advice: {
+    langs: [],
+    tier: "accelerated",
+    picks: [],
+    groups: { picks: [], others: [], partial: [] },
+    models: {},
+  },
+};
+const { LANGUAGES, supportsLanguage } = await import(
+  "../src/lib/constants/languages.ts"
+);
 
 const failures: string[] = [];
 
@@ -24,10 +61,6 @@ for (const [a, b] of [
 
 // Only transcription models reach the language picker; the catalog also lists
 // the language-ID, VAD and diarization models transcribe.cpp publishes.
-const transcriptionModels = (catalog.models as CatalogModel[]).filter(
-  (model) => model.role === "asr",
-);
-
 for (const model of transcriptionModels) {
   for (const modelLanguage of model.languages ?? []) {
     const matching = LANGUAGES.filter((language) =>

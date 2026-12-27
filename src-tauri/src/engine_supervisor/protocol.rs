@@ -218,25 +218,34 @@ pub fn read_message<T: for<'de> Deserialize<'de>>(
     }
     let json = read_section_body(r, len)?;
     let message = serde_json::from_slice(&json).map_err(io::Error::other)?;
-    let pcm_bytes = read_section(r)?;
-    if pcm_bytes.len() % 4 != 0 {
+    let pcm = read_pcm_section(r)?;
+    Ok(Some((message, pcm)))
+}
+
+/// Read the PCM section straight into a `Vec<f32>` in fixed-size chunks, so
+/// the worker never holds both a byte buffer and the decoded sample buffer.
+fn read_pcm_section(r: &mut impl Read) -> io::Result<Vec<f32>> {
+    let mut len = [0u8; 4];
+    r.read_exact(&mut len)?;
+    let len = u32::from_le_bytes(len) as usize;
+    check_section_len(len)?;
+    if len % 4 != 0 {
         return Err(io::Error::other(
             "PCM section is not a whole number of f32s",
         ));
     }
-    let pcm = pcm_bytes
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|b| f32::from_le_bytes(*b))
-        .collect();
-    Ok(Some((message, pcm)))
-}
-
-fn read_section(r: &mut impl Read) -> io::Result<Vec<u8>> {
-    let mut len = [0u8; 4];
-    r.read_exact(&mut len)?;
-    read_section_body(r, len)
+    let mut pcm = Vec::with_capacity(len / 4);
+    let mut chunk = [0u8; 16 * 1024];
+    let mut remaining = len;
+    while remaining > 0 {
+        let take = remaining.min(chunk.len());
+        r.read_exact(&mut chunk[..take])?;
+        for bytes in chunk[..take].chunks_exact(4) {
+            pcm.push(f32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]));
+        }
+        remaining -= take;
+    }
+    Ok(pcm)
 }
 
 fn read_section_body(r: &mut impl Read, len: [u8; 4]) -> io::Result<Vec<u8>> {

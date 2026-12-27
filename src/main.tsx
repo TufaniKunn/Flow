@@ -2,6 +2,7 @@ import React from "react";
 import ReactDOM from "react-dom/client";
 import { platform } from "@tauri-apps/plugin-os";
 import App from "./App";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { installCompatShims } from "./lib/compat";
 import {
   applyTheme,
@@ -15,6 +16,23 @@ import {
 } from "./lib/utils/accent";
 
 installCompatShims();
+
+// Pause CSS animations when the window is hidden, minimized or unfocused.
+// This cuts wakeups and rendering work while Flow sits in the tray.
+const setWindowHidden = (hidden: boolean) => {
+  document.documentElement.dataset.windowHidden = hidden ? "true" : "false";
+};
+if (document.visibilityState === "hidden") setWindowHidden(true);
+document.addEventListener("visibilitychange", () => {
+  setWindowHidden(document.visibilityState === "hidden");
+});
+void getCurrentWindow().onFocusChanged(({ payload: focused }) => {
+  if (!focused) {
+    setWindowHidden(true);
+  } else if (document.visibilityState === "visible") {
+    setWindowHidden(false);
+  }
+});
 
 // Set platform before render so CSS can scope per-platform (e.g. scrollbar styles)
 document.documentElement.dataset.platform = platform();

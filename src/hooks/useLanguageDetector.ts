@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { commands } from "@/bindings";
-import { LANGUAGE_DETECTION_MODEL, modelFile } from "@handy-computer/models";
 import { useModelStore } from "@/stores/modelStore";
 import { BYTES_PER_MB, formatModelSize } from "@/lib/utils/format";
+import { LANGUAGE_DETECTOR_SIZE_BYTES } from "@/lib/models/catalogData";
 
 /** Download id of the language detector (`LANGUAGE_DETECTOR_ID` in Rust). */
 export const LANGUAGE_DETECTOR_ID = "language-detector";
 
 /** The size of the detector file the backend fetches. */
 export const LANGUAGE_DETECTOR_SIZE = formatModelSize(
-  modelFile(LANGUAGE_DETECTION_MODEL).size / BYTES_PER_MB,
+  (LANGUAGE_DETECTOR_SIZE_BYTES ?? 0) / BYTES_PER_MB,
 );
 
 /** The language detector's download state, shared everywhere it's offered. */

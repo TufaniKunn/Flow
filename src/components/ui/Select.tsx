@@ -55,7 +55,8 @@ const selectStyles: StylesConfig<SelectOption, false> = {
       : "var(--color-field)",
     fontSize: "0.875rem",
     color: "var(--color-text)",
-    transition: "all 150ms ease",
+    transition:
+      "border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease",
     ":hover": {
       borderColor: "var(--color-hover-border)",
       backgroundColor: "var(--color-menu-hover)",
@@ -90,6 +91,7 @@ const selectStyles: StylesConfig<SelectOption, false> = {
   }),
   menu: (provided) => ({
     ...provided,
+    animation: "a-menu-in var(--a-dur-2) var(--a-ease-out)",
     zIndex: 30,
     backgroundColor: "var(--color-menu-bg)",
     color: "var(--color-text)",

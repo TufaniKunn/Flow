@@ -214,7 +214,8 @@ tempfile = "3"
 tokio = { version = "1.43.0", features = ["macros", "net", "io-util", "sync", "time", "rt-multi-thread"] }
 
 [profile.release]
-lto = true
+opt-level = "s"
+lto = "thin"
 codegen-units = 1
 strip = true
 panic = "unwind"

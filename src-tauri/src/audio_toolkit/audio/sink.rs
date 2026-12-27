@@ -1,3 +1,4 @@
+use log::warn;
 use std::sync::{mpsc, Arc};
 
 use handy_recorder::{AudioChunk, Sink};
@@ -92,11 +93,15 @@ pub struct CaptureSink {
     ready: Option<mpsc::Sender<()>>,
     samples: Vec<f32>,
     heard_sound: bool,
+    /// Set once the recording hits the in-memory sample cap.
+    capped: bool,
 }
 
 /// Spectrum window at 16 kHz: 32 ms, near the overlay's ~30 Hz refresh.
 const VISUALIZER_WINDOW: usize = 512;
 const VISUALIZER_BUCKETS: usize = 16;
+/// Cap the in-memory recording at one hour of 16 kHz mono audio (~230 MB).
+const MAX_RECORDING_SAMPLES: usize = 60 * 60 * 16_000;
 
 impl CaptureSink {
     /// A sink for one recording. Resets the detector and applies the policy's
@@ -128,6 +133,7 @@ impl CaptureSink {
             ready: Some(ready),
             samples: Vec::new(),
             heard_sound: false,
+            capped: false,
         }
     }
 
@@ -163,9 +169,33 @@ impl CaptureSink {
         }
     }
 
-    fn emit(samples: &mut Vec<f32>, on_audio: &AudioFrameCallback, frame: &[f32]) {
-        samples.extend_from_slice(frame);
-        on_audio(frame);
+    fn emit(
+        samples: &mut Vec<f32>,
+        capped: &mut bool,
+        on_audio: &AudioFrameCallback,
+        frame: &[f32],
+    ) {
+        let remaining = MAX_RECORDING_SAMPLES.saturating_sub(samples.len());
+        if remaining == 0 {
+            if !*capped {
+                *capped = true;
+                warn!(
+                    "Recording reached the {}-minute memory cap; ignoring more audio",
+                    MAX_RECORDING_SAMPLES / (60 * 16_000)
+                );
+            }
+            return;
+        }
+        let take = frame.len().min(remaining);
+        samples.extend_from_slice(&frame[..take]);
+        on_audio(&frame[..take]);
+        if take < frame.len() && !*capped {
+            *capped = true;
+            warn!(
+                "Recording reached the {}-minute memory cap; ignoring more audio",
+                MAX_RECORDING_SAMPLES / (60 * 16_000)
+            );
+        }
     }
 }
 
@@ -185,7 +215,7 @@ impl Sink for CaptureSink {
         }
 
         if self.policy == VadPolicy::Disabled {
-            Self::emit(&mut self.samples, &self.on_audio, real);
+            Self::emit(&mut self.samples, &mut self.capped, &self.on_audio, real);
             return;
         }
 
@@ -197,7 +227,9 @@ impl Sink for CaptureSink {
             .push_frame(chunk.samples)
             .unwrap_or(VadFrame::Speech(chunk.samples))
         {
-            VadFrame::Speech(frame) => Self::emit(&mut self.samples, &self.on_audio, frame),
+            VadFrame::Speech(frame) => {
+                Self::emit(&mut self.samples, &mut self.capped, &self.on_audio, frame)
+            }
             VadFrame::Noise => {}
         }
     }
